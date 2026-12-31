@@ -512,18 +512,29 @@ function ProfileSettings() {
   </div>
 )}
 
-              <div className="profile-form-group">
-                <label>Department</label>
+<div className="profile-form-group">
+  <label>Academic Department</label>
 
-                <input
-                  type="text"
-                  value={
-                    profile?.department_name ||
-                    'Not assigned'
-                  }
-                  disabled
-                />
-              </div>
+  <input
+    type="text"
+    value={
+      profile?.academic_department_name ||
+      profile?.service_department_name ||
+      'Not assigned'
+    }
+    disabled
+  />
+</div>
+
+<div className="profile-form-group">
+  <label>Academic Program</label>
+
+  <input
+    type="text"
+    value={profile?.program_name || 'Not assigned'}
+    disabled
+  />
+</div>
 
               <div className="profile-form-group">
                 <label>Account role</label>

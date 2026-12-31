@@ -19,6 +19,7 @@ import StudentManagement from './pages/StudentManagement'
 import AdminServiceRequests from './pages/AdminServiceRequests'
 import AdminMaintenance from './pages/AdminMaintenance'
 import FacultyManagement from './pages/FacultyManagement'
+import AcademicManagement from './pages/AcademicManagement'
 
 function App() {
   useEffect(() => {
@@ -54,6 +55,8 @@ function App() {
         <Route path="/admin/service-requests" element={<AdminServiceRequests />} />
         <Route path="/admin/maintenance" element={<AdminMaintenance />} />
         <Route path="/admin/faculty" element={<FacultyManagement />} />
+        <Route path="/admin/academic-management" element={<AcademicManagement/>} />
+        <Route path="/faculty/students" element={<StudentManagement />} />
 
         {/* Shared */}
         <Route path="/notifications" element={<Notifications />} />

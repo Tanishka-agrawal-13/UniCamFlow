@@ -15,6 +15,9 @@ function FacultyManagement() {
 
   const [faculty, setFaculty] = useState([])
   const [departments, setDepartments] = useState([])
+  const [academicDepartments, setAcademicDepartments] = useState([])
+  const [academicPrograms, setAcademicPrograms] = useState([])
+
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -27,6 +30,7 @@ function FacultyManagement() {
     name: '',
     email: '',
     department_id: '',
+    program_ids: [],
     password: ''
   }
 
@@ -78,13 +82,43 @@ function FacultyManagement() {
     }
   }, [headers])
 
+  const fetchAcademicData = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `${API}/admin/academics`,
+        { headers }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to load academic data')
+      }
+
+      setAcademicDepartments(
+        (data.departments || []).filter(
+          department => Number(department.is_active) === 1
+        )
+      )
+
+      setAcademicPrograms(
+        (data.programs || []).filter(
+          program => Number(program.is_active) === 1
+        )
+      )
+    } catch (err) {
+      setError(err.message || 'Unable to load academic programs')
+    }
+  }, [headers])
+
   useEffect(() => {
     const timer = setTimeout(() => {
       fetchDepartments()
+      fetchAcademicData()
     }, 0)
 
     return () => clearTimeout(timer)
-  }, [fetchDepartments])
+  }, [fetchDepartments, fetchAcademicData])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -97,10 +131,26 @@ function FacultyManagement() {
   const handleChange = (e) => {
     const { name, value } = e.target
 
-    setForm((prev) => ({
+    setForm(prev => ({
       ...prev,
-      [name]: value
+      [name]: value,
+      ...(name === 'department_id' && value !== 'faculty'
+        ? { program_ids: [] }
+        : {})
     }))
+  }
+
+  const handleProgramChange = (programId) => {
+    setForm(prev => {
+      const selected = prev.program_ids.includes(programId)
+
+      return {
+        ...prev,
+        program_ids: selected
+          ? prev.program_ids.filter(id => id !== programId)
+          : [...prev.program_ids, programId]
+      }
+    })
   }
 
   const openAddForm = () => {
@@ -114,10 +164,17 @@ function FacultyManagement() {
   const openEditForm = (member) => {
     setEditingId(member.user_id)
 
+    const assignedPrograms = (member.programs || []).map(
+      program => Number(program.program_id)
+    )
+
     setForm({
       name: member.name || '',
       email: member.email || '',
-      department_id: member.department_id || '',
+      department_id: assignedPrograms.length
+        ? 'faculty'
+        : member.department_id || '',
+      program_ids: assignedPrograms,
       password: ''
     })
 
@@ -141,7 +198,12 @@ function FacultyManagement() {
       const body = {
         name: form.name.trim(),
         email: form.email.trim(),
-        department_id: form.department_id || null
+        department_id: form.department_id === 'faculty'
+          ? null
+          : form.department_id || null,
+        program_ids: form.department_id === 'faculty'
+          ? form.program_ids
+          : []
       }
 
       if (!editingId) {
@@ -270,7 +332,7 @@ function FacultyManagement() {
               </label>
 
               <label>
-                Department
+                Service Department
                 <select
                   name="department_id"
                   value={form.department_id}
@@ -278,7 +340,11 @@ function FacultyManagement() {
                 >
                   <option value="">Select Department</option>
 
-                  {departments.map((department) => (
+                  <option value="faculty">
+                    Faculty / Teaching Staff
+                  </option>
+
+                  {departments.map(department => (
                     <option
                       key={department.department_id}
                       value={department.department_id}
@@ -309,6 +375,65 @@ function FacultyManagement() {
               )}
             </div>
 
+            {form.department_id === 'faculty' && (
+              <div className="faculty-program-section">
+                <h3>Academic Programs</h3>
+                <p>Select all programs this faculty member will teach.</p>
+
+                {academicDepartments.length === 0 ? (
+                  <p>No active academic departments available.</p>
+                ) : (
+                  academicDepartments.map(department => {
+                    const programs = academicPrograms.filter(
+                      program =>
+                        Number(program.academic_department_id) ===
+                        Number(department.academic_department_id)
+                    )
+
+                    if (!programs.length) return null
+
+                    return (
+                      <div
+                        className="faculty-program-group"
+                        key={department.academic_department_id}
+                      >
+                        <h4>{department.department_name}</h4>
+
+                        <div className="faculty-program-options">
+                          {programs.map(program => (
+                            <label key={program.program_id}>
+                              <input
+                                type="checkbox"
+                                checked={form.program_ids.includes(
+                                  Number(program.program_id)
+                                )}
+                                onChange={() =>
+                                  handleProgramChange(
+                                    Number(program.program_id)
+                                  )
+                                }
+                              />
+
+                              <span>
+                                {program.program_name}
+                                {program.program_code
+                                  ? ` (${program.program_code})`
+                                  : ''}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
+
+                <small>
+                  {form.program_ids.length} program(s) selected.
+                </small>
+              </div>
+            )}
+
             <div className="admin-form-actions">
               <button
                 type="submit"
@@ -337,7 +462,7 @@ function FacultyManagement() {
           <input
             placeholder="Search name, email or department..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={e => setSearch(e.target.value)}
           />
 
           <span>{faculty.length} member(s)</span>
@@ -348,7 +473,8 @@ function FacultyManagement() {
             <thead>
               <tr>
                 <th>Faculty / Staff</th>
-                <th>Department</th>
+                <th>Service Department</th>
+                <th>Academic Programs</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -357,14 +483,14 @@ function FacultyManagement() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="4">Loading faculty and staff...</td>
+                  <td colSpan="5">Loading faculty and staff...</td>
                 </tr>
               ) : faculty.length === 0 ? (
                 <tr>
-                  <td colSpan="4">No faculty or staff found.</td>
+                  <td colSpan="5">No faculty or staff found.</td>
                 </tr>
               ) : (
-                faculty.map((member) => (
+                faculty.map(member => (
                   <tr key={member.user_id}>
                     <td>
                       <strong>{member.name}</strong>
@@ -374,7 +500,20 @@ function FacultyManagement() {
                     </td>
 
                     <td>
-                      {member.department_name || 'Not assigned'}
+                     {member.programs?.length  ? 'Faculty / Teaching Staff' : member.department_name || 'Not assigned'}
+                    </td>
+
+                    <td>
+                      {member.programs?.length
+                        ? member.programs.map(program => (
+                            <div key={program.program_id}>
+                              {program.program_name}
+                              <small className="admin-table-subtext">
+                                {program.academic_department_name}
+                              </small>
+                            </div>
+                          ))
+                        : 'Not assigned'}
                     </td>
 
                     <td>

@@ -76,15 +76,21 @@ const getAdminMaintenanceTickets = async (req, res) => {
   }
 }
 
+
 const getMaintenanceStaff = async (req, res) => {
   try {
     const [staff] = await db.query(
-      `SELECT user_id, name, email, role
-       FROM users
-       WHERE institution_id = ?
-       AND role = 'staff'
-       AND is_active = 1
-       ORDER BY name`,
+      `SELECT u.user_id, u.name, u.email, u.role
+       FROM users u
+       WHERE u.institution_id = ?
+       AND u.role = 'staff'
+       AND u.is_active = 1
+       AND NOT EXISTS (
+         SELECT 1
+         FROM faculty_programs fp
+         WHERE fp.faculty_id = u.user_id
+       )
+       ORDER BY u.name`,
       [req.user.institution_id]
     )
 
@@ -96,6 +102,7 @@ const getMaintenanceStaff = async (req, res) => {
     })
   }
 }
+
 
 const updateAdminMaintenanceTicket = async (req, res) => {
   const connection = await db.getConnection()
@@ -185,13 +192,18 @@ const updateAdminMaintenanceTicket = async (req, res) => {
 
       if (nextAssignedTo !== null) {
         const [staff] = await connection.query(
-          `SELECT user_id
-           FROM users
-           WHERE user_id = ?
-           AND institution_id = ?
-           AND role = 'staff'
-           AND is_active = 1`,
-          [nextAssignedTo, institutionId]
+          `SELECT u.user_id
+           FROM users u
+           WHERE u.user_id = ?
+           AND u.institution_id = ?
+           AND u.role = 'staff'
+           AND u.is_active = 1
+           AND NOT EXISTS (
+           SELECT 1
+           FROM faculty_programs fp
+           WHERE fp.faculty_id = u.user_id
+          )`,
+         [nextAssignedTo, institutionId]
         )
 
         if (!staff.length) {

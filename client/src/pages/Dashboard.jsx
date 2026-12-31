@@ -2,13 +2,15 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import '../App.css'
+
 import AdminDashboard from './AdminDashboard'
 import StaffDashboard from './StaffDashboard'
+import FacultyDashboard from './FacultyDashboard'
 
 function Dashboard() {
   const navigate = useNavigate()
 
-  const [user] = useState(() => {
+  const [user, setUser] = useState(() => {
     const storedUser =
       localStorage.getItem('user') ||
       sessionStorage.getItem('user')
@@ -29,9 +31,61 @@ function Dashboard() {
   })
 
   const [unreadCount, setUnreadCount] = useState(0)
+
   const [theme, setTheme] = useState(
     localStorage.getItem('unicamflow-theme') || 'light'
   )
+
+  // Fetch fresh user details from backend
+  useEffect(() => {
+    const token =
+      localStorage.getItem('token') ||
+      sessionStorage.getItem('token')
+
+    if (!token) {
+      navigate('/login')
+      return
+    }
+
+    const fetchUser = async () => {
+      try {
+        const response = await fetch(
+          'http://localhost:5000/api/auth/me',
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        if (!response.ok) {
+          throw new Error('Unable to fetch user details')
+        }
+
+        const data = await response.json()
+
+        if (data.user) {
+          setUser(data.user)
+
+          if (localStorage.getItem('token')) {
+            localStorage.setItem(
+              'user',
+              JSON.stringify(data.user)
+            )
+          } else {
+            sessionStorage.setItem(
+              'user',
+              JSON.stringify(data.user)
+            )
+          }
+        }
+      } catch (error) {
+        console.error('User details error:', error)
+      }
+    }
+
+    fetchUser()
+  }, [navigate])
 
   useEffect(() => {
     if (!user) {
@@ -99,6 +153,18 @@ function Dashboard() {
       <AdminDashboard
         user={user}
         onLogout={handleLogout}
+      />
+    )
+  }
+
+  if (user.role === 'staff' && user.is_faculty) {
+    return (
+      <FacultyDashboard
+        user={user}
+        onLogout={handleLogout}
+        theme={theme}
+        onThemeToggle={handleThemeToggle}
+        unreadCount={unreadCount}
       />
     )
   }
@@ -176,6 +242,16 @@ function Dashboard() {
 
             <p>
               <strong>Role:</strong> {user.role}
+            </p>
+
+            <p>
+              <strong>Academic Department:</strong>{' '}
+              {user.academic_department_name || 'Not assigned'}
+            </p>
+
+            <p>
+              <strong>Academic Program:</strong>{' '}
+              {user.program_name || 'Not assigned'}
             </p>
           </div>
 

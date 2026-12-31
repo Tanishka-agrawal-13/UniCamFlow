@@ -22,7 +22,8 @@ const register = async (req, res) => {
       password,
       student_id,
       institution_id,
-      department_id
+      department_id,
+      program_id
     } = req.body
 
     if (!name || !email || !password || !institution_id) {
@@ -46,15 +47,25 @@ const register = async (req, res) => {
 
     const [result] = await db.query(
       `INSERT INTO users
-       (institution_id, student_id, name, email, password_hash, role, department_id)
-       VALUES (?, ?, ?, ?, ?, 'student', ?)`,
+       (
+         institution_id,
+         student_id,
+         name,
+         email,
+         password_hash,
+         role,
+         department_id,
+         program_id
+       )
+       VALUES (?, ?, ?, ?, ?, 'student', ?, ?)`,
       [
         institution_id,
         student_id || null,
         name,
         email,
         passwordHash,
-        department_id || null
+        department_id || null,
+        program_id || null
       ]
     )
 
@@ -64,7 +75,8 @@ const register = async (req, res) => {
     })
 
   } catch (error) {
-    console.error(error)
+    console.error('Registration error:', error)
+
     res.status(500).json({
       message: 'Registration failed'
     })
@@ -92,12 +104,26 @@ const login = async (req, res) => {
         u.email,
         u.password_hash,
         u.role,
-        u.department_id
+        u.department_id,
+        u.program_id,
+        ap.program_name,
+        ap.program_code,
+        ad.academic_department_id,
+        ad.department_name AS academic_department_name,
+        (
+          SELECT COUNT(*)
+          FROM faculty_programs fp
+          WHERE fp.faculty_id = u.user_id
+        ) AS assigned_program_count
        FROM users u
        LEFT JOIN institutions i
          ON u.institution_id = i.institution_id
+       LEFT JOIN academic_programs ap
+         ON u.program_id = ap.program_id
+       LEFT JOIN academic_departments ad
+         ON ap.academic_department_id = ad.academic_department_id
        WHERE u.email = ?`,
-      [email]
+      [email.trim().toLowerCase()]
     )
 
     if (users.length === 0) {
@@ -119,6 +145,38 @@ const login = async (req, res) => {
       })
     }
 
+    let programs = []
+
+    if (
+      user.role === 'staff' &&
+      Number(user.assigned_program_count) > 0
+    ) {
+      const [assignedPrograms] = await db.query(
+        `SELECT
+          ap.program_id,
+          ap.program_name,
+          ap.program_code,
+          ad.academic_department_id,
+          ad.department_name,
+          ad.department_name AS academic_department_name
+         FROM faculty_programs fp
+         JOIN academic_programs ap
+           ON fp.program_id = ap.program_id
+         JOIN academic_departments ad
+           ON ap.academic_department_id = ad.academic_department_id
+         WHERE fp.faculty_id = ?
+         AND ap.is_active = 1
+         ORDER BY ap.program_name`,
+        [user.user_id]
+      )
+
+      programs = assignedPrograms
+    }
+
+    const isFaculty =
+      user.role === 'staff' &&
+      Number(user.assigned_program_count) > 0
+
     const token = jwt.sign(
       {
         user_id: user.user_id,
@@ -129,7 +187,7 @@ const login = async (req, res) => {
       { expiresIn: '1d' }
     )
 
-    res.json({
+    return res.json({
       message: 'Login successful',
       token,
       user: {
@@ -140,13 +198,24 @@ const login = async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
-        department_id: user.department_id
+        department_id: user.department_id,
+
+        // Academic details
+        program_id: user.program_id,
+        program_name: user.program_name,
+        program_code: user.program_code,
+        academic_department_id: user.academic_department_id,
+        academic_department_name: user.academic_department_name,
+
+        is_faculty: isFaculty,
+        academic_programs: programs
       }
     })
 
   } catch (error) {
-    console.error(error)
-    res.status(500).json({
+    console.error('Login error:', error)
+
+    return res.status(500).json({
       message: 'Login failed'
     })
   }
@@ -226,6 +295,7 @@ This link expires in 15 minutes.`,
          WHERE token_hash = ?`,
         [tokenHash]
       )
+
       throw emailError
     }
 
@@ -235,6 +305,7 @@ This link expires in 15 minutes.`,
 
   } catch (error) {
     console.error('Forgot password error:', error.message)
+
     return res.status(500).json({
       message: 'Unable to process password reset request'
     })
@@ -294,6 +365,7 @@ const resetPassword = async (req, res) => {
 
   } catch (error) {
     console.error('Reset password error:', error.message)
+
     return res.status(500).json({
       message: 'Unable to reset password'
     })

@@ -122,6 +122,14 @@ function AdminDashboard({ user, onLogout }) {
       icon: '👩‍🏫'
     },
     {
+      title: 'Academic Management',
+      value: null,
+      description: 'Manage academic departments and programs.',
+      action: 'Manage Academics',
+      path: '/admin/academic-management',
+      icon: '📚'
+    },
+    {
       title: 'Service Requests',
       value: stats.pending_service_requests,
       description: 'Review and process student requests.',
@@ -345,7 +353,7 @@ function AdminDashboard({ user, onLogout }) {
                 <h3>{card.title}</h3>
 
                 <p className="admin-module-count">
-                  {loading ? 'Loading...' : `${card.value} records`}
+                 {loading ? 'Loading...' : card.value === null ? 'Academic Setup' : `${card.value} records`}
                 </p>
 
                 <p>{card.description}</p>
