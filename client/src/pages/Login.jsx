@@ -1,3 +1,4 @@
+
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import '../App.css'
@@ -23,10 +24,7 @@ function Login() {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          email,
-          password
-        })
+        body: JSON.stringify({ email, password })
       })
 
       const data = await response.json()
@@ -35,13 +33,18 @@ function Login() {
         throw new Error(data.message || 'Login failed')
       }
 
-      // Store JWT token
+      // Clear previous login data from both storages
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      sessionStorage.removeItem('token')
+      sessionStorage.removeItem('user')
+
+      // Save current login
       const storage = rememberMe ? localStorage : sessionStorage
 
       storage.setItem('token', data.token)
       storage.setItem('user', JSON.stringify(data.user))
 
-      // Redirect to dashboard
       navigate('/dashboard')
 
     } catch (error) {
@@ -69,7 +72,6 @@ function Login() {
 
           <div className="form-group">
             <label htmlFor="email">Email Address</label>
-
             <input
               id="email"
               type="email"
@@ -82,7 +84,6 @@ function Login() {
 
           <div className="form-group">
             <label htmlFor="password">Password</label>
-
             <input
               id="password"
               type="password"
@@ -94,7 +95,6 @@ function Login() {
           </div>
 
           <div className="login-options">
-
             <label className="remember-me">
               <input
                 type="checkbox"
@@ -104,14 +104,11 @@ function Login() {
               Remember me
             </label>
 
-            <a href="#forgot">Forgot Password?</a>
-
+            <Link to="/forgot-password">Forgot Password?</Link>
           </div>
 
           {error && (
-            <p className="login-error">
-              {error}
-            </p>
+            <p className="login-error">{error}</p>
           )}
 
           <button

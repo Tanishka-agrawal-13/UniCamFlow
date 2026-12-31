@@ -556,6 +556,39 @@ setCategories(sortedCategories)
 
                       </div>
 
+
+{request.updates?.length > 0 && (
+  <div className="request-update-history">
+    <h4>Request Update History</h4>
+
+    {request.updates.map((update) => (
+      <div
+        className="request-update-item"
+        key={update.update_id}
+      >
+        <p>
+          <strong>
+            {update.updated_by || 'Staff'}
+          </strong>
+        </p>
+
+        <small>
+          {new Date(update.created_at).toLocaleString()}
+        </small>
+
+        <p>
+          Status: {update.status?.replaceAll('_', ' ')}
+        </p>
+
+        {update.remarks && (
+          <p>{update.remarks}</p>
+        )}
+      </div>
+    ))}
+  </div>
+)}
+
+
                     </div>
 
                   ))}

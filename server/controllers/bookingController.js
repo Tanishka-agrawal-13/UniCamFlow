@@ -1,4 +1,5 @@
 const db = require('../config/db')
+const createNotification = require('../utils/notificationHelper')
 
 // --------------------------------------------------
 // GET BOOKABLE RESOURCES
@@ -240,6 +241,18 @@ const createBooking = async (req, res) => {
       ]
     )
 
+        try {
+      await createNotification({
+        user_id,
+        title: 'Booking Request Submitted',
+        message: `Your booking request for ${resource.resource_name} has been submitted successfully.`,
+        notification_type: 'booking',
+        reference_id: result.insertId
+      })
+    } catch (notificationError) {
+      console.error('Booking notification error:', notificationError)
+    }
+
     res.status(201).json({
       message: 'Booking request submitted successfully',
       booking_id: result.insertId
@@ -336,6 +349,18 @@ const cancelBooking = async (req, res) => {
        AND user_id = ?`,
       [booking_id, user_id]
     )
+
+        try {
+      await createNotification({
+        user_id,
+        title: 'Booking Cancelled',
+        message: `Your booking request #${booking_id} has been cancelled successfully.`,
+        notification_type: 'booking',
+        reference_id: Number(booking_id)
+      })
+    } catch (notificationError) {
+      console.error('Booking cancellation notification error:', notificationError)
+    }
 
     res.json({
       message: 'Booking cancelled successfully'

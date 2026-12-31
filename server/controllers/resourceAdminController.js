@@ -1,3 +1,4 @@
+
 const db = require('../config/db')
 
 // GET ALL RESOURCES
@@ -30,8 +31,7 @@ const getAllResources = async (req, res) => {
 
     res.json({ resources })
   } catch (error) {
-    console.error(error)
-
+    console.error('Get resources error:', error)
     res.status(500).json({
       message: 'Failed to fetch resources'
     })
@@ -57,8 +57,7 @@ const getBlocks = async (req, res) => {
 
     res.json({ blocks })
   } catch (error) {
-    console.error(error)
-
+    console.error('Get blocks error:', error)
     res.status(500).json({
       message: 'Failed to fetch blocks'
     })
@@ -84,14 +83,27 @@ const createResource = async (req, res) => {
       is_bookable
     } = req.body
 
-    if (!resource_name || !resource_type) {
+    if (!resource_name?.trim() || !resource_type?.trim()) {
       return res.status(400).json({
         message: 'Resource name and resource type are required'
       })
     }
 
-    // If a block is selected, make sure it belongs
-    // to the same institution.
+    const allowedStatuses = [
+      'available',
+      'unavailable',
+      'maintenance'
+    ]
+
+    const status = availability_status || 'available'
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        message: 'Invalid availability status'
+      })
+    }
+
+    // Verify selected block belongs to this institution
     if (block_id) {
       const [blocks] = await db.query(
         `SELECT block_id
@@ -127,14 +139,14 @@ const createResource = async (req, res) => {
       [
         institution_id,
         block_id || null,
-        floor_number || null,
+        floor_number ?? null,
         room_number || null,
-        resource_name,
-        resource_type,
+        resource_name.trim(),
+        resource_type.trim(),
         location || null,
-        capacity || null,
+        capacity ?? null,
         description || null,
-        availability_status || 'available',
+        status,
         is_bookable !== undefined ? is_bookable : false
       ]
     )
@@ -144,8 +156,7 @@ const createResource = async (req, res) => {
       resource_id: result.insertId
     })
   } catch (error) {
-    console.error(error)
-
+    console.error('Create resource error:', error)
     res.status(500).json({
       message: 'Failed to create resource'
     })
@@ -172,13 +183,27 @@ const updateResource = async (req, res) => {
       is_bookable
     } = req.body
 
-    if (!resource_name || !resource_type) {
+    if (!resource_name?.trim() || !resource_type?.trim()) {
       return res.status(400).json({
         message: 'Resource name and resource type are required'
       })
     }
 
-    // Verify resource belongs to institution
+    const allowedStatuses = [
+      'available',
+      'unavailable',
+      'maintenance'
+    ]
+
+    const status = availability_status || 'available'
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        message: 'Invalid availability status'
+      })
+    }
+
+    // Verify resource belongs to this institution
     const [existing] = await db.query(
       `SELECT resource_id
        FROM resources
@@ -193,7 +218,7 @@ const updateResource = async (req, res) => {
       })
     }
 
-    // Verify block belongs to same institution
+    // Verify selected block belongs to this institution
     if (block_id) {
       const [blocks] = await db.query(
         `SELECT block_id
@@ -226,15 +251,15 @@ const updateResource = async (req, res) => {
        WHERE resource_id = ?
        AND institution_id = ?`,
       [
-        resource_name,
-        resource_type,
+        resource_name.trim(),
+        resource_type.trim(),
         block_id || null,
-        floor_number || null,
+        floor_number ?? null,
         room_number || null,
         location || null,
-        capacity || null,
+        capacity ?? null,
         description || null,
-        availability_status || 'available',
+        status,
         is_bookable !== undefined ? is_bookable : false,
         resource_id,
         institution_id
@@ -245,8 +270,7 @@ const updateResource = async (req, res) => {
       message: 'Resource updated successfully'
     })
   } catch (error) {
-    console.error(error)
-
+    console.error('Update resource error:', error)
     res.status(500).json({
       message: 'Failed to update resource'
     })
@@ -295,8 +319,7 @@ const updateResourceStatus = async (req, res) => {
       message: 'Resource status updated successfully'
     })
   } catch (error) {
-    console.error(error)
-
+    console.error('Update resource status error:', error)
     res.status(500).json({
       message: 'Failed to update resource status'
     })

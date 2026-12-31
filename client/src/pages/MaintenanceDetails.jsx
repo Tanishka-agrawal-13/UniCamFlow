@@ -247,17 +247,38 @@ function MaintenanceDetails() {
         </div>
 
 
-        {ticket.resolution_notes && (
-          <div className="maintenance-details-resolution">
+        <div className="maintenance-details-resolution">
+  <span>UPDATE HISTORY</span>
 
-            <span>RESOLUTION / REMARKS</span>
+  {ticket.updates?.length > 0 ? (
+    <div className="maintenance-update-history">
+      {ticket.updates.map((update) => (
+        <div
+          key={update.update_id}
+          className="maintenance-update-item"
+        >
+          <div>
+            <strong>{update.updated_by || 'Staff'}</strong>
 
-            <p>
-              {ticket.resolution_notes}
-            </p>
-
+            <span className={getStatusClass(update.status)}>
+              {update.status.replace('_', ' ')}
+            </span>
           </div>
-        )}
+
+          {update.remarks && <p>{update.remarks}</p>}
+
+          <small>
+            {new Date(update.created_at).toLocaleString('en-IN')}
+          </small>
+        </div>
+      ))}
+    </div>
+  ) : ticket.resolution_notes ? (
+    <p>{ticket.resolution_notes}</p>
+  ) : (
+    <p>No updates have been posted yet.</p>
+  )}
+</div>
 
       </section>
 

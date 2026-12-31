@@ -490,17 +490,27 @@ function ProfileSettings() {
                 />
               </div>
 
-              <div className="profile-form-group">
-                <label>Student ID</label>
+{profile?.role === 'student' && (
+  <div className="profile-form-group">
+    <label>Student ID</label>
+    <input
+      type="text"
+      value={profile?.student_id || 'Not assigned'}
+      disabled
+    />
+  </div>
+)}
 
-                <input
-                  type="text"
-                  value={
-                    profile?.student_id || 'Not assigned'
-                  }
-                  disabled
-                />
-              </div>
+{profile?.role === 'staff' && (
+  <div className="profile-form-group">
+    <label>Staff ID</label>
+    <input
+      type="text"
+      value="Not assigned"
+      disabled
+    />
+  </div>
+)}
 
               <div className="profile-form-group">
                 <label>Department</label>
