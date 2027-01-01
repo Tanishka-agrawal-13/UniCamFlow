@@ -32,7 +32,7 @@ function ResetPassword() {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/auth/reset-password/${token}`,
+        `https://unicamflow.onrender.com/api/auth/reset-password/${token}`,
         {
           method: 'POST',
           headers: {

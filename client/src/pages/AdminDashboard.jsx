@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import '../App.css'
 import '../AdminPanel.css'
 
-const API = 'http://localhost:5000/api'
+const API = 'https://unicamflow.onrender.com/api'
 
 function AdminDashboard({ user, onLogout }) {
   const navigate = useNavigate()

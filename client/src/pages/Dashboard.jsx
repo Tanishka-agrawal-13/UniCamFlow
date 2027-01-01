@@ -7,7 +7,7 @@ import AdminDashboard from './AdminDashboard'
 import StaffDashboard from './StaffDashboard'
 import FacultyDashboard from './FacultyDashboard'
 
-const API_BASE_URL = 'http://localhost:5000'
+const API_BASE_URL = 'https://unicamflow.onrender.com'
 
 function getInitials(name) {
   if (!name || typeof name !== 'string') return 'S'

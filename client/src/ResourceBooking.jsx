@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import './App.css'
 
-const API_BASE_URL = 'http://localhost:5000'
+const API_BASE_URL = 'https://unicamflow.onrender.com'
 
 const INITIAL_FORM_DATA = {
   resource_id: '',

@@ -71,7 +71,7 @@ function ResourceAdmin() {
       setError('')
 
       const response = await fetch(
-        'http://localhost:5000/api/admin/resources',
+        'https://unicamflow.onrender.com/api/admin/resources',
         {
           headers: {
             Authorization: `Bearer ${getToken()}`
@@ -97,7 +97,7 @@ function ResourceAdmin() {
   const fetchBlocks = async () => {
     try {
       const response = await fetch(
-        'http://localhost:5000/api/admin/resources/blocks',
+        'https://unicamflow.onrender.com/api/admin/resources/blocks',
         {
           headers: {
             Authorization: `Bearer ${getToken()}`
@@ -245,8 +245,8 @@ function ResourceAdmin() {
       }
 
       const url = editingResource
-        ? `http://localhost:5000/api/admin/resources/${editingResource.resource_id}`
-        : 'http://localhost:5000/api/admin/resources'
+        ? `https://unicamflow.onrender.com/api/admin/resources/${editingResource.resource_id}`
+        : 'https://unicamflow.onrender.com/api/admin/resources'
 
       const response = await fetch(url, {
         method: editingResource ? 'PUT' : 'POST',
@@ -296,7 +296,7 @@ function ResourceAdmin() {
       setError('')
 
       const response = await fetch(
-        `http://localhost:5000/api/admin/resources/${resource.resource_id}/status`,
+        `https://unicamflow.onrender.com/api/admin/resources/${resource.resource_id}/status`,
         {
           method: 'PATCH',
           headers: {

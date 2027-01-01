@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import '../App.css'
 
-const API_BASE_URL = 'http://localhost:5000'
+const API_BASE_URL = 'https://unicamflow.onrender.com'
 
 const PROGRESS_STEPS = [
   { key: 'reported', label: 'Reported' },
