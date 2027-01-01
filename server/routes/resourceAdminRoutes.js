@@ -2,10 +2,12 @@ const express = require('express')
 
 const {
   getAllResources,
+  getResourceDetails,
   getBlocks,
   createResource,
   updateResource,
-  updateResourceStatus
+  updateResourceStatus,
+  deleteResource
 } = require('../controllers/resourceAdminController')
 
 const authMiddleware = require('../middleware/authMiddleware')
@@ -26,6 +28,11 @@ router.get(
   getBlocks
 )
 
+router.get(
+  '/:resource_id',
+  getResourceDetails
+)
+
 router.post(
   '/',
   createResource
@@ -39,6 +46,11 @@ router.put(
 router.patch(
   '/:resource_id/status',
   updateResourceStatus
+)
+
+router.delete(
+  '/:resource_id',
+  deleteResource
 )
 
 module.exports = router

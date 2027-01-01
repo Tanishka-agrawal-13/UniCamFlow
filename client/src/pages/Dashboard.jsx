@@ -430,6 +430,9 @@ function Dashboard() {
       <AdminDashboard
         user={user}
         onLogout={handleLogout}
+        theme={theme}
+        onThemeToggle={handleThemeToggle}
+        unreadCount={unreadCount}
       />
     )
   }

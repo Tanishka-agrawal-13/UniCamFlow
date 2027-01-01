@@ -11,6 +11,8 @@ const getMyProfile = async (req, res) => {
     const [users] = await db.query(
       `SELECT
         u.user_id,
+        u.institution_id,
+        i.institution_name,
         u.name,
         u.email,
         u.student_id,
@@ -24,6 +26,8 @@ const getMyProfile = async (req, res) => {
         ad.department_name AS academic_department_name,
         d.department_name AS service_department_name
        FROM users u
+       LEFT JOIN institutions i
+         ON u.institution_id = i.institution_id
        LEFT JOIN academic_programs ap
          ON u.program_id = ap.program_id
        LEFT JOIN academic_departments ad
