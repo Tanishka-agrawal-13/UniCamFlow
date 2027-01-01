@@ -20,15 +20,14 @@ const getAdminMaintenanceTickets = async (req, res) => {
         mt.priority, mt.status, mt.resolution_notes,
         mt.location_description, mt.created_at, mt.updated_at,
         mt.resolved_at, mt.reported_by, mt.resource_id,
-        mt.assigned_to,
+        NULL AS assigned_to,
         reporter.name AS student_name,
         reporter.email AS student_email,
         r.resource_name, r.resource_type,
-        assigned.name AS assigned_name
+        NULL AS assigned_name
       FROM maintenance_tickets mt
       JOIN users reporter ON mt.reported_by = reporter.user_id
       LEFT JOIN resources r ON mt.resource_id = r.resource_id
-      LEFT JOIN users assigned ON mt.assigned_to = assigned.user_id
       WHERE mt.institution_id = ?
     `
 
@@ -149,7 +148,7 @@ const updateAdminMaintenanceTicket = async (req, res) => {
     transactionStarted = true
 
     const [tickets] = await connection.query(
-      `SELECT ticket_id, reported_by, status, assigned_to
+      `SELECT ticket_id, reported_by, status
        FROM maintenance_tickets
        WHERE ticket_id = ? AND institution_id = ?
        FOR UPDATE`,
@@ -174,10 +173,10 @@ const updateAdminMaintenanceTicket = async (req, res) => {
       })
     }
 
-    let nextAssignedTo = current.assigned_to ?? null
+    let assignedStaffName = null
 
     if (hasAssignment) {
-      nextAssignedTo = assigned_to ? Number(assigned_to) : null
+      const nextAssignedTo = assigned_to ? Number(assigned_to) : null
 
       if (
         nextAssignedTo !== null &&
@@ -192,7 +191,7 @@ const updateAdminMaintenanceTicket = async (req, res) => {
 
       if (nextAssignedTo !== null) {
         const [staff] = await connection.query(
-          `SELECT u.user_id
+          `SELECT u.user_id, u.name
            FROM users u
            WHERE u.user_id = ?
            AND u.institution_id = ?
@@ -213,17 +212,24 @@ const updateAdminMaintenanceTicket = async (req, res) => {
             message: 'Selected staff member is invalid or inactive'
           })
         }
+
+        assignedStaffName = staff[0].name
       }
     }
 
     const nextStatus = status || current.status
     const statusChanged = nextStatus !== current.status
-    const hasNewRemark = Boolean(cleanNotes)
+    const effectiveNotes = [
+      assignedStaffName ? `Assigned to ${assignedStaffName}` : '',
+      cleanNotes
+    ]
+      .filter(Boolean)
+      .join(' — ')
+    const hasNewRemark = Boolean(effectiveNotes)
 
     await connection.query(
       `UPDATE maintenance_tickets
        SET status = ?,
-           assigned_to = ?,
            resolution_notes = CASE
              WHEN ? <> '' THEN ?
              ELSE resolution_notes
@@ -236,7 +242,6 @@ const updateAdminMaintenanceTicket = async (req, res) => {
        WHERE ticket_id = ? AND institution_id = ?`,
       [
         nextStatus,
-        nextAssignedTo,
         cleanNotes,
         cleanNotes,
         nextStatus,
@@ -250,7 +255,7 @@ const updateAdminMaintenanceTicket = async (req, res) => {
         `INSERT INTO maintenance_updates
          (ticket_id, updated_by, status, remarks)
          VALUES (?, ?, ?, ?)`,
-        [ticketId, adminId, nextStatus, cleanNotes || null]
+        [ticketId, adminId, nextStatus, effectiveNotes || null]
       )
     }
 

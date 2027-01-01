@@ -17,7 +17,7 @@ const getAcademicData = async (req, res) => {
     const [programs] = await db.query(
       `SELECT p.program_id, p.academic_department_id,
               p.program_name, p.program_code,
-              p.description, p.is_active,
+              p.description, p.is_active, p.created_at,
               d.department_name
        FROM academic_programs p
        JOIN academic_departments d
@@ -75,6 +75,12 @@ const updateDepartment = async (req, res) => {
     const department_id = Number(req.params.department_id)
     const { department_name, description } = req.body
 
+    if (!Number.isInteger(department_id) || department_id <= 0) {
+      return res.status(400).json({
+        message: 'Invalid department ID'
+      })
+    }
+
     if (!department_name?.trim()) {
       return res.status(400).json({
         message: 'Department name is required'
@@ -116,6 +122,12 @@ const updateDepartmentStatus = async (req, res) => {
   try {
     const department_id = Number(req.params.department_id)
     const is_active = Number(req.body.is_active)
+
+    if (!Number.isInteger(department_id) || department_id <= 0) {
+      return res.status(400).json({
+        message: 'Invalid department ID'
+      })
+    }
 
     if (![0, 1].includes(is_active)) {
       return res.status(400).json({
@@ -216,6 +228,12 @@ const updateProgram = async (req, res) => {
       description
     } = req.body
 
+    if (!Number.isInteger(program_id) || program_id <= 0) {
+      return res.status(400).json({
+        message: 'Invalid program ID'
+      })
+    }
+
     if (!academic_department_id || !program_name?.trim()) {
       return res.status(400).json({
         message: 'Department and program name are required'
@@ -276,6 +294,12 @@ const updateProgramStatus = async (req, res) => {
   try {
     const program_id = Number(req.params.program_id)
     const is_active = Number(req.body.is_active)
+
+    if (!Number.isInteger(program_id) || program_id <= 0) {
+      return res.status(400).json({
+        message: 'Invalid program ID'
+      })
+    }
 
     if (![0, 1].includes(is_active)) {
       return res.status(400).json({
