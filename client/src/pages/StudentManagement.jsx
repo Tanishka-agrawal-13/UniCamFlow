@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import '../App.css'
 import '../AdminPanel.css'
@@ -8,12 +8,14 @@ const API = 'http://localhost:5000/api'
 
 function StudentManagement() {
   const navigate = useNavigate()
+
   const token =
     localStorage.getItem('token') ||
     sessionStorage.getItem('token')
 
+  const [role, setRole] = useState('')
   const [students, setStudents] = useState([])
-  const [departments, setDepartments] = useState([])
+  const [programs, setPrograms] = useState([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -26,27 +28,53 @@ function StudentManagement() {
     name: '',
     email: '',
     student_id: '',
-    department_id: '',
+    program_id: '',
     password: ''
   }
 
   const [form, setForm] = useState(emptyForm)
 
-  const headers = {
+  const headers = useMemo(() => ({
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json'
-  }
+  }), [token])
 
-  const fetchStudents = async () => {
+  const basePath = role === 'staff' ? '/faculty' : '/admin'
+  const studentsUrl = `${API}${basePath}/students`
+
+  const fetchPrograms = useCallback(async (currentRole) => {
+    const url = currentRole === 'staff'
+      ? `${API}/faculty/programs`
+      : `${API}/admin/academics`
+
+    const response = await fetch(url, { headers })
+    const data = await response.json()
+
+    if (!response.ok) {
+      throw new Error(data.message || 'Unable to load programs')
+    }
+
+    setPrograms(
+      (data.programs || []).filter(
+        (program) => Number(program.is_active ?? 1) === 1
+      )
+    )
+  }, [headers])
+
+  const fetchStudents = useCallback(async () => {
     try {
       setLoading(true)
+
       const response = await fetch(
-        `${API}/admin/students?search=${encodeURIComponent(search)}`,
+        `${studentsUrl}?search=${encodeURIComponent(search)}`,
         { headers }
       )
+
       const data = await response.json()
 
-      if (!response.ok) throw new Error(data.message)
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to load students')
+      }
 
       setStudents(data.students || [])
       setError('')
@@ -55,39 +83,72 @@ function StudentManagement() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [studentsUrl, search, headers])
 
-  const fetchDepartments = async () => {
-    try {
-      const response = await fetch(
-        `${API}/service-requests/departments`,
-        { headers }
-      )
-      const data = await response.json()
-      if (response.ok) setDepartments(data.departments || [])
-    } catch (err) {
-      console.error('Departments error:', err)
+  useEffect(() => {
+    let cancelled = false
+
+    const initialize = async () => {
+      if (!token) {
+        navigate('/login')
+        return
+      }
+
+      try {
+        const response = await fetch(`${API}/auth/me`, { headers })
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Authentication failed')
+        }
+
+        const currentRole = data.user.role
+
+        if (!['admin', 'staff'].includes(currentRole)) {
+          navigate('/dashboard')
+          return
+        }
+
+        await fetchPrograms(currentRole)
+
+        if (!cancelled) {
+          setRole(currentRole)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || 'Unable to load student management')
+          setLoading(false)
+        }
+      }
     }
-  }
 
-  useEffect(() => {
-    fetchDepartments()
-  }, [])
+    initialize()
 
-  useEffect(() => {
+    return () => {
+      cancelled = true
+    }
+  }, [token, headers, navigate, fetchPrograms])
+
+useEffect(() => {
+  if (!role) return
+
+  const timer = setTimeout(() => {
     fetchStudents()
-  }, [search])
+  }, 0)
+
+  return () => clearTimeout(timer)
+}, [role, fetchStudents])
 
   const handleChange = (e) => {
-    setForm({
-      ...form,
+    setForm((previous) => ({
+      ...previous,
       [e.target.name]: e.target.value
-    })
+    }))
   }
 
   const openAddForm = () => {
     setEditingId(null)
-    setForm(emptyForm)
+    setForm({ ...emptyForm })
     setShowForm(true)
     setMessage('')
     setError('')
@@ -95,13 +156,15 @@ function StudentManagement() {
 
   const openEditForm = (student) => {
     setEditingId(student.user_id)
+
     setForm({
       name: student.name || '',
       email: student.email || '',
       student_id: student.student_id || '',
-      department_id: student.department_id || '',
+      program_id: String(student.program_id || ''),
       password: ''
     })
+
     setShowForm(true)
     setMessage('')
     setError('')
@@ -109,23 +172,26 @@ function StudentManagement() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+
     setSaving(true)
     setError('')
     setMessage('')
 
     try {
       const url = editingId
-        ? `${API}/admin/students/${editingId}`
-        : `${API}/admin/students`
+        ? `${studentsUrl}/${editingId}`
+        : studentsUrl
 
       const body = {
-        name: form.name,
-        email: form.email,
-        student_id: form.student_id,
-        department_id: form.department_id || null
+        name: form.name.trim(),
+        email: form.email.trim(),
+        student_id: form.student_id.trim(),
+        program_id: Number(form.program_id)
       }
 
-      if (!editingId) body.password = form.password
+      if (!editingId) {
+        body.password = form.password
+      }
 
       const response = await fetch(url, {
         method: editingId ? 'PUT' : 'POST',
@@ -135,11 +201,13 @@ function StudentManagement() {
 
       const data = await response.json()
 
-      if (!response.ok) throw new Error(data.message)
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to save student')
+      }
 
-      setMessage(data.message)
+      setMessage(data.message || 'Student saved successfully')
       setShowForm(false)
-      setForm(emptyForm)
+      setForm({ ...emptyForm })
       await fetchStudents()
     } catch (err) {
       setError(err.message || 'Unable to save student')
@@ -151,15 +219,18 @@ function StudentManagement() {
   const toggleStatus = async (student) => {
     const nextStatus = Number(student.is_active) === 1 ? 0 : 1
 
-    const confirmed = window.confirm(
+    if (!window.confirm(
       `${nextStatus ? 'Activate' : 'Deactivate'} ${student.name}'s account?`
-    )
-
-    if (!confirmed) return
+    )) {
+      return
+    }
 
     try {
+      setError('')
+      setMessage('')
+
       const response = await fetch(
-        `${API}/admin/students/${student.user_id}/status`,
+        `${studentsUrl}/${student.user_id}/status`,
         {
           method: 'PATCH',
           headers,
@@ -168,38 +239,74 @@ function StudentManagement() {
       )
 
       const data = await response.json()
-      if (!response.ok) throw new Error(data.message)
 
-      setMessage(data.message)
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to update status')
+      }
+
+      setMessage(data.message || 'Student status updated')
       await fetchStudents()
     } catch (err) {
       setError(err.message || 'Unable to update student status')
     }
   }
 
+  const pageTitle = role === 'staff'
+    ? 'My Program Students'
+    : 'Student Management'
+
   return (
     <div className="admin-page">
       <nav className="admin-page-navbar">
-        <button className="admin-back-btn" onClick={() => navigate('/dashboard')}>
-          ← Dashboard
+        <button
+          className="admin-back-btn"
+          onClick={() => navigate('/dashboard')}
+        >
+          ← Back to Dashboard
         </button>
-        <h2>Student Management</h2>
-        <button className="admin-primary-btn" onClick={openAddForm}>
-          + Add Student
-        </button>
+
+        <span>UniCamFlow</span>
       </nav>
 
       <main className="admin-page-content">
-        <div className="admin-page-heading">
+        <div className="admin-page-header">
           <div>
-            <p className="dashboard-eyebrow">ADMINISTRATION</p>
-            <h1>Students</h1>
-            <p>View and manage student accounts in your institution.</p>
+            <h1>{pageTitle}</h1>
+            <p>
+              {role === 'staff'
+                ? 'Manage students enrolled in your assigned academic programs.'
+                : 'Manage students and their academic program assignments.'}
+            </p>
           </div>
+
+          <button
+            className="admin-primary-btn"
+            onClick={openAddForm}
+            disabled={!programs.length}
+          >
+            + Add Student
+          </button>
         </div>
 
-        {message && <p className="admin-success">{message}</p>}
-        {error && <p className="admin-error">{error}</p>}
+        {error && (
+          <div className="admin-alert error">
+            {error}
+          </div>
+        )}
+
+        {message && (
+          <div className="admin-alert success">
+            {message}
+          </div>
+        )}
+
+        {!programs.length && role && (
+          <p>
+            {role === 'staff'
+              ? 'No active academic programs are assigned to you. Contact the administrator.'
+              : 'Create an active academic program before adding students.'}
+          </p>
+        )}
 
         {showForm && (
           <form className="admin-form-card" onSubmit={handleSubmit}>
@@ -237,19 +344,24 @@ function StudentManagement() {
               </label>
 
               <label>
-                Department
+                Academic Program *
                 <select
-                  name="department_id"
-                  value={form.department_id}
+                  name="program_id"
+                  value={form.program_id}
                   onChange={handleChange}
+                  required
                 >
-                  <option value="">Select Department</option>
-                  {departments.map((department) => (
+                  <option value="">Select Academic Program</option>
+
+                  {programs.map((program) => (
                     <option
-                      key={department.department_id}
-                      value={department.department_id}
+                      key={program.program_id}
+                      value={program.program_id}
                     >
-                      {department.department_name}
+                      {program.program_name}
+                      {program.program_code
+                        ? ` (${program.program_code})`
+                        : ''}
                     </option>
                   ))}
                 </select>
@@ -267,15 +379,26 @@ function StudentManagement() {
                     required
                     autoComplete="new-password"
                   />
-                  <small>At least 8 characters. Share securely with the student.</small>
+                  <small>
+                    At least 8 characters.
+                  </small>
                 </label>
               )}
             </div>
 
             <div className="admin-form-actions">
-              <button type="submit" disabled={saving} className="admin-primary-btn">
-                {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Create Student'}
+              <button
+                type="submit"
+                disabled={saving}
+                className="admin-primary-btn"
+              >
+                {saving
+                  ? 'Saving...'
+                  : editingId
+                    ? 'Save Changes'
+                    : 'Create Student'}
               </button>
+
               <button
                 type="button"
                 className="admin-secondary-btn"
@@ -293,6 +416,7 @@ function StudentManagement() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+
           <span>{students.length} student(s)</span>
         </div>
 
@@ -302,49 +426,72 @@ function StudentManagement() {
               <tr>
                 <th>Student</th>
                 <th>Student ID</th>
-                <th>Department</th>
+                <th>Academic Program</th>
+                <th>Academic Department</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
             </thead>
+
             <tbody>
               {loading ? (
-                <tr><td colSpan="5">Loading students...</td></tr>
-              ) : students.length === 0 ? (
-                <tr><td colSpan="5">No students found.</td></tr>
-              ) : students.map((student) => (
-                <tr key={student.user_id}>
-                  <td>
-                    <strong>{student.name}</strong>
-                    <small className="admin-table-subtext">{student.email}</small>
-                  </td>
-                  <td>{student.student_id || '—'}</td>
-                  <td>{student.department_name || 'Not assigned'}</td>
-                  <td>
-                    <span className={
-                      Number(student.is_active) === 1
-                        ? 'admin-status active'
-                        : 'admin-status inactive'
-                    }>
-                      {Number(student.is_active) === 1 ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  <td className="admin-actions-cell">
-                    <button
-                      className="admin-small-btn"
-                      onClick={() => openEditForm(student)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      className="admin-small-btn"
-                      onClick={() => toggleStatus(student)}
-                    >
-                      {Number(student.is_active) === 1 ? 'Deactivate' : 'Activate'}
-                    </button>
-                  </td>
+                <tr>
+                  <td colSpan="6">Loading students...</td>
                 </tr>
-              ))}
+              ) : students.length === 0 ? (
+                <tr>
+                  <td colSpan="6">No students found.</td>
+                </tr>
+              ) : (
+                students.map((student) => (
+                  <tr key={student.user_id}>
+                    <td>
+                      <strong>{student.name}</strong>
+                      <small className="admin-table-subtext">
+                        {student.email}
+                      </small>
+                    </td>
+
+                    <td>{student.student_id || '—'}</td>
+
+                    <td>{student.program_name || 'Not assigned'}</td>
+
+                    <td>
+                      {student.academic_department_name || 'Not assigned'}
+                    </td>
+
+                    <td>
+                      <span className={
+                        Number(student.is_active) === 1
+                          ? 'admin-status active'
+                          : 'admin-status inactive'
+                      }>
+                        {Number(student.is_active) === 1
+                          ? 'Active'
+                          : 'Inactive'}
+                      </span>
+                    </td>
+
+                    <td className="admin-actions-cell">
+                      <button
+                        className="admin-small-btn"
+                        onClick={() => openEditForm(student)}
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        className="admin-small-btn"
+                        onClick={() => toggleStatus(student)}
+                      >
+                        {Number(student.is_active) === 1
+                          ? 'Deactivate'
+                          : 'Activate'}
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

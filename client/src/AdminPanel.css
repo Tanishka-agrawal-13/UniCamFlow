@@ -427,3 +427,377 @@
     max-width: none;
   }
 }
+
+
+/* ================================
+   ACADEMIC MANAGEMENT
+================================ */
+
+.academic-management {
+  min-height: 100vh;
+  padding: 38px 5%;
+  box-sizing: border-box;
+}
+
+.academic-management .admin-header {
+  max-width: 1450px;
+  margin: 0 auto 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.academic-management .admin-header h1 {
+  color: var(--text-primary);
+  font-size: clamp(25px, 3vw, 32px);
+  margin: 0 0 8px;
+}
+
+.academic-management .admin-header p {
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.academic-management .admin-header button,
+.academic-management .secondary-btn {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 11px 17px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.academic-management .admin-header button:hover,
+.academic-management .secondary-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.academic-management .admin-stats-grid {
+  max-width: 1450px;
+  margin: 0 auto 25px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.academic-management .admin-stat-card {
+  padding: 22px;
+  min-width: 0;
+}
+
+.academic-management .admin-stat-card h3 {
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.academic-management .admin-stat-card h2 {
+  color: var(--text-primary);
+  font-size: 30px;
+  margin: 10px 0 0;
+}
+
+.academic-management .admin-tabs {
+  max-width: 1450px;
+  display: flex;
+  gap: 10px;
+  margin: 0 auto 22px;
+  padding: 6px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  width: fit-content;
+}
+
+.academic-management .admin-tabs button {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 11px 20px;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.academic-management .admin-tabs button:hover {
+  color: var(--accent);
+}
+
+.academic-management .admin-tabs button.active {
+  background: var(--accent);
+  color: white;
+}
+
+.academic-management .admin-section {
+  max-width: 1450px;
+  margin: 0 auto;
+  padding: 26px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.academic-management .admin-section > h2 {
+  color: var(--text-primary);
+  font-size: 21px;
+  margin: 0 0 22px;
+}
+
+.academic-management .admin-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 19px;
+  padding: 22px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.academic-management .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.academic-management .form-group label {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.academic-management .form-group input,
+.academic-management .form-group select,
+.academic-management .form-group textarea,
+.academic-management .admin-list-header input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.academic-management .form-group input:focus,
+.academic-management .form-group select:focus,
+.academic-management .form-group textarea:focus,
+.academic-management .admin-list-header input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.academic-management .form-group textarea {
+  resize: vertical;
+  min-height: 95px;
+}
+
+.academic-management .form-group select option {
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.academic-management .form-group small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.academic-management .form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.academic-management .form-actions button,
+.academic-management .table-actions button {
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--accent);
+  color: white;
+  padding: 10px 16px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.academic-management .form-actions button:hover,
+.academic-management .table-actions button:hover {
+  opacity: 0.85;
+  transform: translateY(-1px);
+}
+
+.academic-management .form-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.academic-management .form-actions .secondary-btn,
+.academic-management .table-actions .secondary-btn {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+
+.academic-management .admin-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin: 30px 0 16px;
+  flex-wrap: wrap;
+}
+
+.academic-management .admin-list-header h2 {
+  color: var(--text-primary);
+  font-size: 19px;
+  margin: 0;
+}
+
+.academic-management .admin-list-header input {
+  max-width: 310px;
+}
+
+.academic-management .admin-table-wrapper {
+  border-radius: var(--radius-lg);
+  overflow-x: auto;
+}
+
+.academic-management .admin-table {
+  min-width: 680px;
+}
+
+.academic-management .admin-table th {
+  padding: 16px;
+  white-space: nowrap;
+}
+
+.academic-management .admin-table td {
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+.academic-management .admin-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.academic-management .table-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.academic-management .table-actions button {
+  padding: 8px 12px;
+}
+
+.academic-management .status-active,
+.academic-management .status-inactive {
+  display: inline-block;
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.academic-management .status-active {
+  color: var(--success);
+  background: var(--bg-secondary);
+}
+
+.academic-management .status-inactive {
+  color: var(--danger);
+  background: var(--bg-secondary);
+}
+
+.academic-management .error-message,
+.academic-management .success-message {
+  max-width: 1450px;
+  margin: 0 auto 18px;
+  padding: 13px 16px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.academic-management .error-message {
+  color: var(--danger);
+  background: var(--bg-secondary);
+  border: 1px solid var(--danger);
+}
+
+.academic-management .success-message {
+  color: var(--success);
+  background: var(--bg-secondary);
+  border: 1px solid var(--success);
+}
+
+@media (max-width: 900px) {
+  .academic-management .admin-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .academic-management {
+    padding: 22px 4%;
+  }
+
+  .academic-management .admin-section {
+    padding: 16px;
+  }
+
+  .academic-management .admin-form {
+    grid-template-columns: 1fr;
+    padding: 15px;
+  }
+
+  .academic-management .admin-tabs {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .academic-management .admin-tabs button {
+    flex: 1;
+    padding: 10px 7px;
+    font-size: 12px;
+  }
+
+  .academic-management .admin-stats-grid {
+    gap: 12px;
+  }
+
+  .academic-management .admin-stat-card {
+    padding: 15px;
+  }
+
+  .academic-management .admin-stat-card h2 {
+    font-size: 25px;
+  }
+
+  .academic-management .admin-list-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .academic-management .admin-list-header input {
+    max-width: none;
+  }
+}

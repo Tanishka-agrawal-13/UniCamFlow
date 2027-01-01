@@ -1,3 +1,4 @@
+
 const db = require('../config/db')
 const fs = require('fs')
 const path = require('path')
@@ -16,8 +17,17 @@ const getMyProfile = async (req, res) => {
         u.role,
         u.profile_image,
         u.created_at,
-        d.department_name
+        u.program_id,
+        ap.program_name,
+        ap.program_code,
+        ad.academic_department_id,
+        ad.department_name AS academic_department_name,
+        d.department_name AS service_department_name
        FROM users u
+       LEFT JOIN academic_programs ap
+         ON u.program_id = ap.program_id
+       LEFT JOIN academic_departments ad
+         ON ap.academic_department_id = ad.academic_department_id
        LEFT JOIN departments d
          ON u.department_id = d.department_id
        WHERE u.user_id = ?`,
@@ -34,14 +44,13 @@ const getMyProfile = async (req, res) => {
       profile: users[0]
     })
   } catch (error) {
-    console.error(error)
+    console.error('Get profile error:', error)
 
     res.status(500).json({
       message: 'Failed to fetch profile'
     })
   }
 }
-
 
 // UPDATE MY PROFILE
 const updateMyProfile = async (req, res) => {
@@ -66,14 +75,13 @@ const updateMyProfile = async (req, res) => {
       message: 'Profile updated successfully'
     })
   } catch (error) {
-    console.error(error)
+    console.error('Update profile error:', error)
 
     res.status(500).json({
       message: 'Failed to update profile'
     })
   }
 }
-
 
 // UPLOAD PROFILE IMAGE
 const uploadProfileImage = async (req, res) => {
@@ -108,7 +116,6 @@ const uploadProfileImage = async (req, res) => {
       [req.file.filename, user_id]
     )
 
-    // Delete previous profile image
     if (oldImage) {
       const oldImagePath = path.join(
         __dirname,
@@ -128,9 +135,8 @@ const uploadProfileImage = async (req, res) => {
       profile_image: req.file.filename
     })
   } catch (error) {
-    console.error(error)
+    console.error('Upload profile image error:', error)
 
-    // Delete newly uploaded file if database update fails
     if (req.file) {
       const newImagePath = path.join(
         __dirname,
@@ -150,7 +156,6 @@ const uploadProfileImage = async (req, res) => {
     })
   }
 }
-
 
 // REMOVE PROFILE IMAGE
 const removeProfileImage = async (req, res) => {
@@ -197,14 +202,13 @@ const removeProfileImage = async (req, res) => {
       message: 'Profile picture removed successfully'
     })
   } catch (error) {
-    console.error(error)
+    console.error('Remove profile image error:', error)
 
     res.status(500).json({
       message: 'Failed to remove profile picture'
     })
   }
 }
-
 
 module.exports = {
   getMyProfile,

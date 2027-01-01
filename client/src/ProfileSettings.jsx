@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import './App.css'
@@ -93,6 +94,7 @@ function persistStoredUserName(newName) {
     const storage = window[storageName]
     const raw = storage.getItem('user')
     if (!raw) return
+
     try {
       const parsed = JSON.parse(raw)
       parsed.name = newName
@@ -105,14 +107,21 @@ function persistStoredUserName(newName) {
 
 function getInitials(name) {
   if (!name || typeof name !== 'string') return 'S'
+
   const parts = name.trim().split(/\s+/).filter(Boolean)
+
   if (parts.length === 0) return 'S'
   if (parts.length === 1) return parts[0].charAt(0).toUpperCase()
-  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
+
+  return (
+    parts[0].charAt(0) +
+    parts[parts.length - 1].charAt(0)
+  ).toUpperCase()
 }
 
 function formatLabel(value) {
   if (!value) return '—'
+
   return String(value)
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (char) => char.toUpperCase())
@@ -120,8 +129,11 @@ function formatLabel(value) {
 
 function formatDate(value) {
   if (!value) return '—'
+
   const date = new Date(value)
+
   if (Number.isNaN(date.getTime())) return '—'
+
   return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -200,6 +212,7 @@ function ProfileSettings() {
     if (profileResult.status === 'fulfilled') {
       try {
         const data = await profileResult.value.json()
+
         if (profileResult.value.ok && data.profile) {
           setProfile(data.profile)
           setDraftName(data.profile.name || '')
@@ -219,6 +232,7 @@ function ProfileSettings() {
     if (meResult.status === 'fulfilled' && meResult.value.ok) {
       try {
         const data = await meResult.value.json()
+
         if (data.user?.institution_name) {
           setInstitutionName(data.user.institution_name)
         }
@@ -270,6 +284,7 @@ function ProfileSettings() {
       if (profileResult.status === 'fulfilled') {
         try {
           const data = await profileResult.value.json()
+
           if (!cancelled) {
             if (profileResult.value.ok && data.profile) {
               setProfile(data.profile)
@@ -293,6 +308,7 @@ function ProfileSettings() {
       if (meResult.status === 'fulfilled' && meResult.value.ok) {
         try {
           const data = await meResult.value.json()
+
           if (!cancelled && data.user?.institution_name) {
             setInstitutionName(data.user.institution_name)
           }
@@ -304,6 +320,7 @@ function ProfileSettings() {
       if (unreadResult.status === 'fulfilled' && unreadResult.value.ok) {
         try {
           const data = await unreadResult.value.json()
+
           if (!cancelled) {
             setUnreadCount(Number(data.unread_count) || 0)
           }
@@ -355,6 +372,7 @@ function ProfileSettings() {
     setSuccessMessage('')
     setDraftName(profile?.name || '')
     setIsEditing(true)
+
     setTimeout(() => {
       nameInputRef.current?.focus()
     }, 0)
@@ -370,6 +388,7 @@ function ProfileSettings() {
     event.preventDefault()
 
     const trimmedName = draftName.trim()
+
     if (!trimmedName) {
       setActionError('Full name is required.')
       return
@@ -404,6 +423,7 @@ function ProfileSettings() {
       setProfile((current) =>
         current ? { ...current, name: trimmedName } : current
       )
+
       persistStoredUserName(trimmedName)
       setIsEditing(false)
       setSuccessMessage('Profile details updated successfully.')
@@ -423,10 +443,12 @@ function ProfileSettings() {
   const studentId = profile?.student_id || user.student_id || ''
   const isStudent = (profile?.role || user.role) === 'student'
   const initials = getInitials(displayName)
+
   const avatarUrl =
     profile?.profile_image && !avatarFailed
       ? `${API_BASE_URL}/uploads/profile/${profile.profile_image}`
       : null
+
   const activeThemeObj =
     THEMES.find((item) => item.id === theme) || THEMES[0]
 
@@ -565,7 +587,9 @@ function ProfileSettings() {
 
               <div className="sr-topbar-title">
                 <span className="sr-topbar-section">My Profile</span>
-                <span className="sr-topbar-user">Welcome, {displayName}</span>
+                <span className="sr-topbar-user">
+                  Welcome, {displayName}
+                </span>
               </div>
             </div>
 
@@ -579,6 +603,7 @@ function ProfileSettings() {
                 <span className="material-symbols-outlined" aria-hidden="true">
                   notifications
                 </span>
+
                 {unreadCount > 0 && (
                   <span className="sd-unread-badge" aria-hidden="true">
                     {unreadCount}
@@ -607,7 +632,9 @@ function ProfileSettings() {
                       initials
                     )}
                   </span>
+
                   <span className="sr-profile-name">{displayName}</span>
+
                   <span
                     className="material-symbols-outlined sr-chevron"
                     aria-hidden="true"
@@ -669,11 +696,13 @@ function ProfileSettings() {
 
         {/* Main Content */}
         <main id="profile-page" className="sr-main">
-          {/* Page Header with Edit Profile button (matching Stitch) */}
+          {/* Page Header */}
           <section className="sr-page-header">
             <div>
               <h1>My Profile</h1>
-              <p>Manage your personal information and account details.</p>
+              <p>
+                Manage your personal information and account details.
+              </p>
             </div>
 
             {!loading && !loadError && !isEditing && (
@@ -701,6 +730,7 @@ function ProfileSettings() {
                 </span>
                 <span>{actionError}</span>
               </div>
+
               <button
                 type="button"
                 aria-label="Dismiss error message"
@@ -725,6 +755,7 @@ function ProfileSettings() {
                     hourglass_top
                   </span>
                 </span>
+
                 <h3>Loading profile...</h3>
                 <p>Please wait while we fetch your account details.</p>
               </div>
@@ -740,8 +771,10 @@ function ProfileSettings() {
                     error
                   </span>
                 </span>
+
                 <h3>Unable to load profile</h3>
                 <p>{loadError}</p>
+
                 <button
                   type="button"
                   className="sr-btn sr-btn--primary"
@@ -779,7 +812,9 @@ function ProfileSettings() {
                       <span className="sp-role-pill">{roleLabel}</span>
                     </div>
 
-                    <p className="sp-email">{profile?.email || user.email}</p>
+                    <p className="sp-email">
+                      {profile?.email || user.email}
+                    </p>
 
                     <div className="sp-meta-row">
                       {isStudent && (
@@ -790,6 +825,7 @@ function ProfileSettings() {
                           >
                             badge
                           </span>
+
                           <span className="sp-mono">
                             ID: {studentId || 'Not assigned'}
                           </span>
@@ -803,8 +839,12 @@ function ProfileSettings() {
                         >
                           school
                         </span>
+
                         <span>
-                          {profile?.department_name || 'Not assigned'}
+                          {profile?.department_name ||
+                            profile?.academic_department_name ||
+                            profile?.service_department_name ||
+                            'Not assigned'}
                         </span>
                       </span>
 
@@ -816,6 +856,7 @@ function ProfileSettings() {
                           >
                             apartment
                           </span>
+
                           <span>{institutionName}</span>
                         </span>
                       )}
@@ -824,33 +865,50 @@ function ProfileSettings() {
                 </div>
               </section>
 
-              {/* Main 2-Column Asymmetric Grid (7 / 5 cols, matching Stitch) */}
+              {/* Main 2-Column Grid */}
               <div className="sp-stitch-grid">
-                {/* Left Column: Personal Details + Security & Session */}
+                {/* Left Column */}
                 <div className="sp-left-col">
                   {/* Personal Details Card */}
-                  <section aria-label="Personal Details" className="sp-card">
+                  <section
+                    aria-label="Personal Details"
+                    className="sp-card"
+                  >
                     <div className="sp-card-header">
                       <div>
                         <h3>Personal Details</h3>
-                        <p>Your university directory and contact information.</p>
+                        <p>
+                          Your university directory and contact information.
+                        </p>
                       </div>
 
                       {isEditing && (
-                        <span className="sp-editing-badge">Editing</span>
+                        <span className="sp-editing-badge">
+                          Editing
+                        </span>
                       )}
                     </div>
 
-                    <form className="sp-card-body" onSubmit={handleSaveProfile}>
+                    <form
+                      className="sp-card-body"
+                      onSubmit={handleSaveProfile}
+                    >
                       <div className="sp-form-grid">
-                        {/* Full Name (only editable field supported by backend) */}
+                        {/* Full Name */}
                         <div className="sr-field">
-                          <label htmlFor="profile-fullname">Full Name</label>
+                          <label htmlFor="profile-fullname">
+                            Full Name
+                          </label>
+
                           <input
                             ref={nameInputRef}
                             id="profile-fullname"
                             type="text"
-                            value={isEditing ? draftName : profile?.name || ''}
+                            value={
+                              isEditing
+                                ? draftName
+                                : profile?.name || ''
+                            }
                             onChange={(event) => {
                               setActionError('')
                               setDraftName(event.target.value)
@@ -867,7 +925,10 @@ function ProfileSettings() {
 
                         {/* Email Address */}
                         <div className="sr-field">
-                          <label htmlFor="profile-email">Email Address</label>
+                          <label htmlFor="profile-email">
+                            Email Address
+                          </label>
+
                           <input
                             id="profile-email"
                             type="email"
@@ -883,6 +944,7 @@ function ProfileSettings() {
                             <label htmlFor="profile-student-id">
                               Student ID
                             </label>
+
                             <input
                               id="profile-student-id"
                               type="text"
@@ -893,23 +955,66 @@ function ProfileSettings() {
                           </div>
                         )}
 
+                        {/* Staff ID */}
+                        {!isStudent && profile?.staff_id && (
+                          <div className="sr-field">
+                            <label htmlFor="profile-staff-id">
+                              Staff ID
+                            </label>
+
+                            <input
+                              id="profile-staff-id"
+                              type="text"
+                              value={profile.staff_id}
+                              readOnly
+                              className="sp-readonly-input sp-mono"
+                            />
+                          </div>
+                        )}
+
                         {/* Department */}
                         <div className="sr-field">
-                          <label htmlFor="profile-department">Department</label>
+                          <label htmlFor="profile-department">
+                            Department
+                          </label>
+
                           <input
                             id="profile-department"
                             type="text"
-                            value={profile?.department_name || 'Not assigned'}
+                            value={
+                              profile?.department_name ||
+                              profile?.academic_department_name ||
+                              profile?.service_department_name ||
+                              'Not assigned'
+                            }
                             readOnly
                             className="sp-readonly-input"
                           />
                         </div>
+
+                        {/* Academic Program */}
+                        {profile?.program_name && (
+                          <div className="sr-field">
+                            <label htmlFor="profile-program">
+                              Academic Program
+                            </label>
+
+                            <input
+                              id="profile-program"
+                              type="text"
+                              value={profile.program_name}
+                              readOnly
+                              className="sp-readonly-input"
+                            />
+                          </div>
+                        )}
 
                         {/* Institution */}
                         <div className="sr-field">
                           <label htmlFor="profile-institution">
                             Institution
                           </label>
+
                           <input
                             id="profile-institution"
                             type="text"
@@ -924,6 +1029,7 @@ function ProfileSettings() {
                           <label htmlFor="profile-account-role">
                             Account Role
                           </label>
+
                           <input
                             id="profile-account-role"
                             type="text"
@@ -936,7 +1042,10 @@ function ProfileSettings() {
                         {/* Member Since */}
                         {profile?.created_at && (
                           <div className="sr-field sp-field-full">
-                            <label htmlFor="profile-joined">Member Since</label>
+                            <label htmlFor="profile-joined">
+                              Member Since
+                            </label>
+
                             <input
                               id="profile-joined"
                               type="text"
@@ -951,8 +1060,9 @@ function ProfileSettings() {
                       {isEditing && (
                         <>
                           <span className="sr-field-hint">
-                            Only your full name can be edited here. Contact your
-                            administrator to update university directory fields.
+                            Only your full name can be edited here. Contact
+                            your administrator to update university directory
+                            fields.
                           </span>
 
                           <div className="sp-edit-actions">
@@ -964,6 +1074,7 @@ function ProfileSettings() {
                             >
                               Cancel
                             </button>
+
                             <button
                               type="submit"
                               className="sr-btn sr-btn--primary"
@@ -987,8 +1098,10 @@ function ProfileSettings() {
                             >
                               check_circle
                             </span>
+
                             <span>{successMessage}</span>
                           </div>
+
                           <button
                             type="button"
                             aria-label="Dismiss success message"
@@ -1007,7 +1120,7 @@ function ProfileSettings() {
                     </form>
                   </section>
 
-                  {/* Security & Session Card (matching Stitch left column) */}
+                  {/* Security & Session Card */}
                   <section
                     aria-label="Security and Session"
                     className="sp-card"
@@ -1015,7 +1128,9 @@ function ProfileSettings() {
                     <div className="sp-card-header">
                       <div>
                         <h3>Security &amp; Session</h3>
-                        <p>Manage your password and active session.</p>
+                        <p>
+                          Manage your password and active session.
+                        </p>
                       </div>
                     </div>
 
@@ -1040,7 +1155,9 @@ function ProfileSettings() {
                       <div className="sp-session-row">
                         <div className="sp-session-text">
                           <strong>Session</strong>
-                          <p>Sign out of your UniCamFlow session.</p>
+                          <p>
+                            Sign out of your UniCamFlow session.
+                          </p>
                         </div>
 
                         <button
@@ -1054,6 +1171,7 @@ function ProfileSettings() {
                           >
                             logout
                           </span>
+
                           <span>Logout</span>
                         </button>
                       </div>
@@ -1061,8 +1179,11 @@ function ProfileSettings() {
                   </section>
                 </div>
 
-                {/* Right Column: Account Settings / Appearance (5 cols, matching Stitch) */}
-                <section aria-label="Account Settings" className="sp-card">
+                {/* Right Column: Account Settings */}
+                <section
+                  aria-label="Account Settings"
+                  className="sp-card"
+                >
                   <div className="sp-card-header">
                     <div>
                       <h3>Account Settings</h3>
@@ -1089,6 +1210,7 @@ function ProfileSettings() {
                     <div className="sp-theme-grid">
                       {THEMES.map((item) => {
                         const isActive = theme === item.id
+
                         return (
                           <button
                             key={item.id}
@@ -1107,24 +1229,37 @@ function ProfileSettings() {
                               <div className="sp-theme-preview-top">
                                 <span
                                   className="sp-theme-preview-bar"
-                                  style={{ backgroundColor: item.accent }}
+                                  style={{
+                                    backgroundColor: item.accent
+                                  }}
                                 />
+
                                 <span
                                   className="sp-theme-preview-dot"
-                                  style={{ backgroundColor: item.ink }}
+                                  style={{
+                                    backgroundColor: item.ink
+                                  }}
                                 />
                               </div>
+
                               <div
                                 className="sp-theme-preview-surface"
-                                style={{ backgroundColor: item.surface }}
+                                style={{
+                                  backgroundColor: item.surface
+                                }}
                               >
                                 <span
                                   className="sp-theme-preview-mini-dot"
-                                  style={{ backgroundColor: item.accent }}
+                                  style={{
+                                    backgroundColor: item.accent
+                                  }}
                                 />
+
                                 <span
                                   className="sp-theme-preview-line"
-                                  style={{ backgroundColor: item.ink }}
+                                  style={{
+                                    backgroundColor: item.ink
+                                  }}
                                 />
                               </div>
                             </div>
@@ -1137,6 +1272,7 @@ function ProfileSettings() {
                                 >
                                   {item.icon}
                                 </span>
+
                                 <span>{item.name}</span>
                               </span>
 

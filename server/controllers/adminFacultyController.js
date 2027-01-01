@@ -2,6 +2,50 @@
 const db = require('../config/db')
 const bcrypt = require('bcryptjs')
 
+const normalizeProgramIds = (program_ids) => {
+  if (!Array.isArray(program_ids)) return null
+
+  const ids = [...new Set(program_ids.map(Number))]
+
+  if (ids.some(id => !Number.isInteger(id) || id <= 0)) {
+    return null
+  }
+
+  return ids
+}
+
+const validatePrograms = async (program_ids, institution_id, connection) => {
+  if (!program_ids.length) return true
+
+  const placeholders = program_ids.map(() => '?').join(',')
+
+  const [programs] = await connection.query(
+    `SELECT program_id
+     FROM academic_programs
+     WHERE program_id IN (${placeholders})
+       AND institution_id = ?
+       AND is_active = 1`,
+    [...program_ids, institution_id]
+  )
+
+  return programs.length === program_ids.length
+}
+
+const saveFacultyPrograms = async (user_id, program_ids, connection) => {
+  await connection.query(
+    'DELETE FROM faculty_programs WHERE faculty_id = ?',
+    [user_id]
+  )
+
+  for (const program_id of program_ids) {
+    await connection.query(
+      `INSERT INTO faculty_programs (faculty_id, program_id)
+       VALUES (?, ?)`,
+      [user_id, program_id]
+    )
+  }
+}
+
 const getFaculty = async (req, res) => {
   try {
     const search = String(req.query.search || '').trim()
@@ -34,6 +78,38 @@ const getFaculty = async (req, res) => {
       ]
     )
 
+    if (faculty.length) {
+      const facultyIds = faculty.map(member => member.user_id)
+      const placeholders = facultyIds.map(() => '?').join(',')
+
+      const [assignments] = await db.query(
+        `SELECT
+          fp.faculty_id,
+          ap.program_id,
+          ap.program_name,
+          ap.academic_department_id,
+          ad.department_name AS academic_department_name
+         FROM faculty_programs fp
+         JOIN academic_programs ap
+           ON fp.program_id = ap.program_id
+         JOIN academic_departments ad
+           ON ap.academic_department_id = ad.academic_department_id
+         WHERE fp.faculty_id IN (${placeholders})`,
+        facultyIds
+      )
+
+      faculty.forEach(member => {
+        member.programs = assignments
+          .filter(item => item.faculty_id === member.user_id)
+          .map(item => ({
+            program_id: item.program_id,
+            program_name: item.program_name,
+            academic_department_id: item.academic_department_id,
+            academic_department_name: item.academic_department_name
+          }))
+      })
+    }
+
     res.json({ faculty })
   } catch (error) {
     console.error('Get faculty error:', error)
@@ -42,8 +118,11 @@ const getFaculty = async (req, res) => {
 }
 
 const createFaculty = async (req, res) => {
+  const connection = await db.getConnection()
+
   try {
     const { name, email, password, department_id } = req.body
+    const program_ids = normalizeProgramIds(req.body.program_ids)
 
     if (!name?.trim() || !email?.trim() || !password) {
       return res.status(400).json({
@@ -57,11 +136,17 @@ const createFaculty = async (req, res) => {
       })
     }
 
+    if (!program_ids) {
+      return res.status(400).json({
+        message: 'Invalid program selection'
+      })
+    }
+
     const institution_id = req.user.institution_id
     const cleanEmail = email.trim().toLowerCase()
 
     if (department_id) {
-      const [departments] = await db.query(
+      const [departments] = await connection.query(
         `SELECT department_id FROM departments
          WHERE department_id = ? AND institution_id = ?`,
         [department_id, institution_id]
@@ -72,7 +157,19 @@ const createFaculty = async (req, res) => {
       }
     }
 
-    const [existing] = await db.query(
+    const validPrograms = await validatePrograms(
+      program_ids,
+      institution_id,
+      connection
+    )
+
+    if (!validPrograms) {
+      return res.status(400).json({
+        message: 'One or more selected programs are invalid or inactive'
+      })
+    }
+
+    const [existing] = await connection.query(
       'SELECT user_id FROM users WHERE email = ?',
       [cleanEmail]
     )
@@ -85,7 +182,9 @@ const createFaculty = async (req, res) => {
 
     const password_hash = await bcrypt.hash(password, 12)
 
-    const [result] = await db.query(
+    await connection.beginTransaction()
+
+    const [result] = await connection.query(
       `INSERT INTO users
        (institution_id, name, email, password_hash, role, department_id, is_active)
        VALUES (?, ?, ?, ?, 'staff', ?, 1)`,
@@ -98,21 +197,31 @@ const createFaculty = async (req, res) => {
       ]
     )
 
+    await saveFacultyPrograms(result.insertId, program_ids, connection)
+
+    await connection.commit()
+
     res.status(201).json({
       message: 'Faculty account created successfully',
       user_id: result.insertId
     })
   } catch (error) {
+    await connection.rollback()
     console.error('Create faculty error:', error)
     res.status(500).json({ message: 'Failed to create faculty account' })
+  } finally {
+    connection.release()
   }
 }
 
 const updateFaculty = async (req, res) => {
+  const connection = await db.getConnection()
+
   try {
     const user_id = Number(req.params.user_id)
     const institution_id = req.user.institution_id
     const { name, email, department_id } = req.body
+    const program_ids = normalizeProgramIds(req.body.program_ids)
 
     if (!name?.trim() || !email?.trim()) {
       return res.status(400).json({
@@ -120,7 +229,13 @@ const updateFaculty = async (req, res) => {
       })
     }
 
-    const [faculty] = await db.query(
+    if (!program_ids) {
+      return res.status(400).json({
+        message: 'Invalid program selection'
+      })
+    }
+
+    const [faculty] = await connection.query(
       `SELECT user_id FROM users
        WHERE user_id = ? AND institution_id = ? AND role = 'staff'`,
       [user_id, institution_id]
@@ -131,7 +246,7 @@ const updateFaculty = async (req, res) => {
     }
 
     if (department_id) {
-      const [departments] = await db.query(
+      const [departments] = await connection.query(
         `SELECT department_id FROM departments
          WHERE department_id = ? AND institution_id = ?`,
         [department_id, institution_id]
@@ -142,9 +257,21 @@ const updateFaculty = async (req, res) => {
       }
     }
 
+    const validPrograms = await validatePrograms(
+      program_ids,
+      institution_id,
+      connection
+    )
+
+    if (!validPrograms) {
+      return res.status(400).json({
+        message: 'One or more selected programs are invalid or inactive'
+      })
+    }
+
     const cleanEmail = email.trim().toLowerCase()
 
-    const [duplicates] = await db.query(
+    const [duplicates] = await connection.query(
       `SELECT user_id FROM users
        WHERE email = ? AND user_id != ?`,
       [cleanEmail, user_id]
@@ -156,7 +283,9 @@ const updateFaculty = async (req, res) => {
       })
     }
 
-    await db.query(
+    await connection.beginTransaction()
+
+    await connection.query(
       `UPDATE users
        SET name = ?, email = ?, department_id = ?
        WHERE user_id = ? AND institution_id = ? AND role = 'staff'`,
@@ -169,10 +298,17 @@ const updateFaculty = async (req, res) => {
       ]
     )
 
+    await saveFacultyPrograms(user_id, program_ids, connection)
+
+    await connection.commit()
+
     res.json({ message: 'Faculty details updated successfully' })
   } catch (error) {
+    await connection.rollback()
     console.error('Update faculty error:', error)
     res.status(500).json({ message: 'Failed to update faculty details' })
+  } finally {
+    connection.release()
   }
 }
 

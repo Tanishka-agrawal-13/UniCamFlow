@@ -21,6 +21,8 @@ const adminMaintenanceRoutes = require('./routes/adminMaintenanceRoutes')
 const adminFacultyRoutes = require('./routes/adminFacultyRoutes')
 
 const staffRoutes = require('./routes/staffRoutes')
+const academicManagementRoutes = require('./routes/academicManagementRoutes')
+const facultyStudentRoutes = require('./routes/facultyStudentRoutes')
 
 const app = express()
 
@@ -47,6 +49,8 @@ app.use('/api/admin/maintenance', adminMaintenanceRoutes)
 app.use('/api/admin/faculty', adminFacultyRoutes)
 
 app.use('/api/staff', staffRoutes)
+app.use('/api/admin/academics', academicManagementRoutes)
+app.use('/api/faculty', facultyStudentRoutes)
 
 app.get('/', (req, res) => {
   res.json({
@@ -76,15 +80,27 @@ app.get('/api/auth/me', authMiddleware, async (req, res) => {
   try {
     const [users] = await db.query(
       `SELECT
-        user_id,
-        institution_id,
-        student_id,
-        name,
-        email,
-        role,
-        department_id
-       FROM users
-       WHERE user_id = ?`,
+        u.user_id,
+        u.institution_id,
+        i.institution_name,
+        u.student_id,
+        u.name,
+        u.email,
+        u.role,
+        u.department_id,
+        u.program_id,
+        ap.program_name,
+        ap.program_code,
+        ad.academic_department_id,
+        ad.department_name AS academic_department_name
+       FROM users u
+       LEFT JOIN institutions i
+         ON u.institution_id = i.institution_id
+       LEFT JOIN academic_programs ap
+         ON u.program_id = ap.program_id
+       LEFT JOIN academic_departments ad
+         ON ap.academic_department_id = ad.academic_department_id
+       WHERE u.user_id = ?`,
       [req.user.user_id]
     )
 
@@ -96,11 +112,9 @@ app.get('/api/auth/me', authMiddleware, async (req, res) => {
 
     res.json({
       message: 'Authenticated user',
-      user: {
-        ...users[0],
-        institution_name: req.user.institution_name
-      }
+      user: users[0]
     })
+
   } catch (error) {
     console.error(error)
 
