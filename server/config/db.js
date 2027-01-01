@@ -1,12 +1,10 @@
 
 const mysql = require('mysql2/promise')
-const fs = require('fs')
-const path = require('path')
 require('dotenv').config()
 
-const sslConfig = process.env.DB_SSL_CA
+const ssl = process.env.DB_SSL_CA
   ? {
-      ca: fs.readFileSync(process.env.DB_SSL_CA),
+      ca: process.env.DB_SSL_CA.replace(/\\n/g, '\n'),
       rejectUnauthorized: true
     }
   : undefined
@@ -17,9 +15,7 @@ const pool = mysql.createPool({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
-
-  ssl: sslConfig,
-
+  ssl,
   waitForConnections: true,
   connectionLimit: 10,
   queueLimit: 0
