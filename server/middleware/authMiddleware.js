@@ -46,6 +46,7 @@ const authMiddleware = async (req, res, next) => {
 
     const user = users[0]
 
+    // Check whether the account is active
     if (Number(user.is_active) !== 1) {
       return res.status(403).json({
         message: 'Your account has been deactivated. Contact your administrator.'
