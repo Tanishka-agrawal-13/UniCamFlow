@@ -24,10 +24,7 @@ function Login() {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          email,
-          password
-        })
+        body: JSON.stringify({ email, password })
       })
 
       const data = await response.json()
@@ -36,15 +33,19 @@ function Login() {
         throw new Error(data.message || 'Login failed')
       }
 
-      // Store JWT token
+      // Clear previous login data from both storages
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      sessionStorage.removeItem('token')
+      sessionStorage.removeItem('user')
+
+      // Save current login
       const storage = rememberMe ? localStorage : sessionStorage
 
       storage.setItem('token', data.token)
       storage.setItem('user', JSON.stringify(data.user))
 
-      // Redirect to dashboard
       navigate('/dashboard')
-
     } catch (error) {
       setError(error.message)
     } finally {
@@ -257,9 +258,9 @@ function Login() {
                 <span>Remember Me</span>
               </label>
 
-              <a href="#forgot-password" className="login-forgot-link">
+              <Link to="/forgot-password" className="login-forgot-link">
                 Forgot Password?
-              </a>
+              </Link>
             </div>
 
             {error && (

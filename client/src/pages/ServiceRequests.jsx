@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import '../App.css'
@@ -34,7 +35,9 @@ function getInitials(name) {
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 0) return 'S'
   if (parts.length === 1) return parts[0].charAt(0).toUpperCase()
-  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
+  return (
+    parts[0].charAt(0) + parts[parts.length - 1].charAt(0)
+  ).toUpperCase()
 }
 
 function formatLabel(value) {
@@ -153,11 +156,14 @@ function ServiceRequests() {
     setRequestsError('')
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/service-requests/my`, {
-        headers: {
-          Authorization: `Bearer ${token}`
+      const response = await fetch(
+        `${API_BASE_URL}/api/service-requests/my`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
         }
-      })
+      )
 
       if (response.status === 401) {
         clearAuthAndRedirect()
@@ -167,7 +173,9 @@ function ServiceRequests() {
       const data = await response.json()
 
       if (!response.ok) {
-        setRequestsError(data.message || 'Failed to load service requests.')
+        setRequestsError(
+          data.message || 'Failed to load service requests.'
+        )
         return
       }
 
@@ -197,7 +205,9 @@ function ServiceRequests() {
 
       const [deptResult, profileResult, requestsResult] =
         await Promise.allSettled([
-          fetch(`${API_BASE_URL}/api/service-requests/departments`, { headers }),
+          fetch(`${API_BASE_URL}/api/service-requests/departments`, {
+            headers
+          }),
           fetch(`${API_BASE_URL}/api/profile`, { headers }),
           fetch(`${API_BASE_URL}/api/service-requests/my`, { headers })
         ])
@@ -205,7 +215,8 @@ function ServiceRequests() {
       if (cancelled) return
 
       if (
-        (deptResult.status === 'fulfilled' && deptResult.value.status === 401) ||
+        (deptResult.status === 'fulfilled' &&
+          deptResult.value.status === 401) ||
         (profileResult.status === 'fulfilled' &&
           profileResult.value.status === 401) ||
         (requestsResult.status === 'fulfilled' &&
@@ -218,6 +229,7 @@ function ServiceRequests() {
       if (deptResult.status === 'fulfilled') {
         try {
           const data = await deptResult.value.json()
+
           if (!cancelled) {
             if (deptResult.value.ok) {
               setDepartments(
@@ -248,21 +260,25 @@ function ServiceRequests() {
       ) {
         try {
           const data = await profileResult.value.json()
+
           if (!cancelled && data.profile) {
             setProfile(data.profile)
             setAvatarFailed(false)
           }
         } catch {
-          // Non-critical; falls back to stored user info
+          // Falls back to stored user information.
         }
       }
 
       if (requestsResult.status === 'fulfilled') {
         try {
           const data = await requestsResult.value.json()
+
           if (!cancelled) {
             if (requestsResult.value.ok) {
-              setRequests(Array.isArray(data.requests) ? data.requests : [])
+              setRequests(
+                Array.isArray(data.requests) ? data.requests : []
+              )
             } else {
               setRequestsError(
                 data.message || 'Failed to load service requests.'
@@ -327,6 +343,7 @@ function ServiceRequests() {
 
   const closeCreateModal = () => {
     if (submitting) return
+
     setCreateModalOpen(false)
     setFormData(INITIAL_FORM_DATA)
     setCategories([])
@@ -345,12 +362,11 @@ function ServiceRequests() {
         department: value,
         category: ''
       }))
+
       setCategories([])
       setCategoriesError('')
 
-      if (!value) {
-        return
-      }
+      if (!value) return
 
       try {
         setLoadingCategories(true)
@@ -381,6 +397,7 @@ function ServiceRequests() {
         const categoryList = Array.isArray(data.categories)
           ? data.categories
           : []
+
         setCategories(sortOtherLast(categoryList, 'category_name'))
       } catch {
         setCategoriesError('Unable to load service categories.')
@@ -414,20 +431,23 @@ function ServiceRequests() {
     setSubmitting(true)
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/service-requests`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          department_id: formData.department,
-          category_id: formData.category,
-          subject: formData.subject.trim(),
-          description: formData.description.trim(),
-          priority: formData.priority
-        })
-      })
+      const response = await fetch(
+        `${API_BASE_URL}/api/service-requests`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            department_id: formData.department,
+            category_id: formData.category,
+            subject: formData.subject.trim(),
+            description: formData.description.trim(),
+            priority: formData.priority
+          })
+        }
+      )
 
       if (response.status === 401) {
         clearAuthAndRedirect()
@@ -437,7 +457,9 @@ function ServiceRequests() {
       const data = await response.json()
 
       if (!response.ok) {
-        setSubmitError(data.message || 'Failed to submit service request.')
+        setSubmitError(
+          data.message || 'Failed to submit service request.'
+        )
         return
       }
 
@@ -445,6 +467,7 @@ function ServiceRequests() {
       setFormData(INITIAL_FORM_DATA)
       setCategories([])
       setCategoriesError('')
+
       setSubmitSuccess(
         `Service request submitted successfully. Request ID: UCF-${data.request_id}`
       )
@@ -473,7 +496,8 @@ function ServiceRequests() {
   const selectedDepartment = useMemo(
     () =>
       departments.find(
-        (dept) => String(dept.department_id) === String(formData.department)
+        (dept) =>
+          String(dept.department_id) === String(formData.department)
       ) || null,
     [departments, formData.department]
   )
@@ -481,7 +505,8 @@ function ServiceRequests() {
   const selectedCategory = useMemo(
     () =>
       categories.find(
-        (cat) => String(cat.category_id) === String(formData.category)
+        (cat) =>
+          String(cat.category_id) === String(formData.category)
       ) || null,
     [categories, formData.category]
   )
@@ -490,10 +515,15 @@ function ServiceRequests() {
     () => ({
       total: requests.length,
       pending: requests.filter(
-        (req) => req.status === 'submitted' || req.status === 'assigned'
+        (req) =>
+          req.status === 'submitted' || req.status === 'assigned'
       ).length,
-      inProgress: requests.filter((req) => req.status === 'in_progress').length,
-      resolved: requests.filter((req) => req.status === 'resolved').length
+      inProgress: requests.filter(
+        (req) => req.status === 'in_progress'
+      ).length,
+      resolved: requests.filter(
+        (req) => req.status === 'resolved'
+      ).length
     }),
     [requests]
   )
@@ -515,17 +545,27 @@ function ServiceRequests() {
         statusFilter === 'all' || request.status === statusFilter
 
       const matchesPriority =
-        priorityFilter === 'all' || request.priority === priorityFilter
+        priorityFilter === 'all' ||
+        request.priority === priorityFilter
 
       const matchesDepartment =
         departmentFilter === 'all' ||
         request.department_name === departmentFilter
 
       return (
-        matchesSearch && matchesStatus && matchesPriority && matchesDepartment
+        matchesSearch &&
+        matchesStatus &&
+        matchesPriority &&
+        matchesDepartment
       )
     })
-  }, [requests, searchQuery, statusFilter, priorityFilter, departmentFilter])
+  }, [
+    requests,
+    searchQuery,
+    statusFilter,
+    priorityFilter,
+    departmentFilter
+  ])
 
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
@@ -538,8 +578,11 @@ function ServiceRequests() {
   }
 
   const displayName = profile?.name || user.name || 'Student'
-  const studentId = profile?.student_id || user.student_id || 'Not assigned'
+  const studentId =
+    profile?.student_id || user.student_id || 'Not assigned'
+
   const initials = getInitials(displayName)
+
   const avatarUrl =
     profile?.profile_image && !avatarFailed
       ? `${API_BASE_URL}/uploads/profile/${profile.profile_image}`
@@ -586,6 +629,7 @@ function ServiceRequests() {
                   />
                 </svg>
               </span>
+
               <span className="sr-brand-name">UniCamFlow</span>
             </Link>
 
@@ -679,23 +723,25 @@ function ServiceRequests() {
               </button>
 
               <div className="sr-topbar-title">
-                <span className="sr-topbar-section">Service Requests</span>
-                <span className="sr-topbar-user">Welcome, {displayName}</span>
+                <span className="sr-topbar-section">
+                  Service Requests
+                </span>
+                <span className="sr-topbar-user">
+                  Welcome, {displayName}
+                </span>
               </div>
             </div>
 
+            {/* Topbar Right */}
             <div className="sr-topbar-right">
-              {/* Notifications Bell (temporary UI-only mock unread badge) */}
               <button
                 type="button"
-                aria-label="View notifications (2 unread)"
+                aria-label="View notifications"
                 className="sr-icon-btn"
+                onClick={() => navigate('/notifications')}
               >
                 <span className="material-symbols-outlined" aria-hidden="true">
                   notifications
-                </span>
-                <span className="sr-unread-badge" aria-hidden="true">
-                  2
                 </span>
               </button>
 
@@ -707,7 +753,9 @@ function ServiceRequests() {
                   aria-haspopup="true"
                   aria-controls="sr-profile-dropdown"
                   className="sr-profile-trigger"
-                  onClick={() => setProfileMenuOpen((open) => !open)}
+                  onClick={() =>
+                    setProfileMenuOpen((open) => !open)
+                  }
                 >
                   <span className="sr-avatar">
                     {avatarUrl ? (
@@ -721,7 +769,11 @@ function ServiceRequests() {
                       initials
                     )}
                   </span>
-                  <span className="sr-profile-name">{displayName}</span>
+
+                  <span className="sr-profile-name">
+                    {displayName}
+                  </span>
+
                   <span
                     className="material-symbols-outlined sr-chevron"
                     aria-hidden="true"
@@ -737,8 +789,12 @@ function ServiceRequests() {
                     className="sr-dropdown"
                   >
                     <div className="sr-dropdown-header">
-                      <p className="sr-dropdown-name">{displayName}</p>
-                      <p className="sr-dropdown-id">Student ID · {studentId}</p>
+                      <p className="sr-dropdown-name">
+                        {displayName}
+                      </p>
+                      <p className="sr-dropdown-id">
+                        Student ID · {studentId}
+                      </p>
                     </div>
 
                     <Link
@@ -780,13 +836,20 @@ function ServiceRequests() {
         {/* Main Content */}
         <main className="sr-main">
           {submitSuccess && (
-            <div className="sr-alert sr-alert--success sr-alert--dismissible" role="status">
+            <div
+              className="sr-alert sr-alert--success sr-alert--dismissible"
+              role="status"
+            >
               <div className="sr-alert-content">
-                <span className="material-symbols-outlined" aria-hidden="true">
+                <span
+                  className="material-symbols-outlined"
+                  aria-hidden="true"
+                >
                   check_circle
                 </span>
                 <span>{submitSuccess}</span>
               </div>
+
               <button
                 type="button"
                 aria-label="Dismiss success message"
@@ -804,7 +867,9 @@ function ServiceRequests() {
           <section className="sr-page-header">
             <div>
               <h1>Service Requests</h1>
-              <p>Submit and track your university service requests in one place.</p>
+              <p>
+                Submit and track your university service requests in one place.
+              </p>
             </div>
 
             <button
@@ -820,16 +885,23 @@ function ServiceRequests() {
           </section>
 
           {/* Summary Cards */}
-          <section aria-label="Service request summary" className="sr-summary-grid">
+          <section
+            aria-label="Service request summary"
+            className="sr-summary-grid"
+          >
             <article className="sr-summary-card">
               <div className="sr-summary-top">
                 <span className="sr-summary-label">Total Requests</span>
                 <span className="sr-summary-icon sr-summary-icon--accent">
-                  <span className="material-symbols-outlined" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
                     assignment
                   </span>
                 </span>
               </div>
+
               <div className="sr-summary-bottom">
                 <strong className="sr-summary-value">
                   {loadingRequests ? '—' : summaryCounts.total}
@@ -842,11 +914,15 @@ function ServiceRequests() {
               <div className="sr-summary-top">
                 <span className="sr-summary-label">Pending</span>
                 <span className="sr-summary-icon sr-summary-icon--warning">
-                  <span className="material-symbols-outlined" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
                     hourglass_top
                   </span>
                 </span>
               </div>
+
               <div className="sr-summary-bottom">
                 <strong className="sr-summary-value">
                   {loadingRequests ? '—' : summaryCounts.pending}
@@ -861,11 +937,15 @@ function ServiceRequests() {
               <div className="sr-summary-top">
                 <span className="sr-summary-label">In Progress</span>
                 <span className="sr-summary-icon sr-summary-icon--accent">
-                  <span className="material-symbols-outlined" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
                     sync
                   </span>
                 </span>
               </div>
+
               <div className="sr-summary-bottom">
                 <strong className="sr-summary-value">
                   {loadingRequests ? '—' : summaryCounts.inProgress}
@@ -880,11 +960,15 @@ function ServiceRequests() {
               <div className="sr-summary-top">
                 <span className="sr-summary-label">Resolved</span>
                 <span className="sr-summary-icon sr-summary-icon--success">
-                  <span className="material-symbols-outlined" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
                     check_circle
                   </span>
                 </span>
               </div>
+
               <div className="sr-summary-bottom">
                 <strong className="sr-summary-value">
                   {loadingRequests ? '—' : summaryCounts.resolved}
@@ -897,18 +981,25 @@ function ServiceRequests() {
           </section>
 
           {/* My Service Requests */}
-          <section aria-labelledby="sr-list-heading" className="sr-card sr-card--flush">
+          <section
+            aria-labelledby="sr-list-heading"
+            className="sr-card sr-card--flush"
+          >
             <div className="sr-list-header">
               <div className="sr-list-title-row">
                 <h2 id="sr-list-heading">My Requests</h2>
                 <span className="sr-count-label">
                   {loadingRequests
                     ? 'Loading...'
-                    : `Showing ${filteredRequests.length} ${filteredRequests.length === 1 ? 'request' : 'requests'}`}
+                    : `Showing ${filteredRequests.length} ${
+                        filteredRequests.length === 1
+                          ? 'request'
+                          : 'requests'
+                      }`}
                 </span>
               </div>
 
-              {/* Compact Search & Filter Bar */}
+              {/* Search & Filter Bar */}
               <div className="sr-filter-bar">
                 <div className="sr-search-wrap">
                   <span
@@ -917,6 +1008,7 @@ function ServiceRequests() {
                   >
                     search
                   </span>
+
                   <input
                     type="search"
                     aria-label="Search by request subject or ID"
@@ -960,6 +1052,7 @@ function ServiceRequests() {
                   onChange={(e) => setDepartmentFilter(e.target.value)}
                 >
                   <option value="all">All Departments</option>
+
                   {departments.map((department) => (
                     <option
                       key={department.department_id}
@@ -975,22 +1068,31 @@ function ServiceRequests() {
             {loadingRequests ? (
               <div className="sr-state">
                 <span className="sr-state-icon sr-state-icon--accent">
-                  <span className="material-symbols-outlined" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
                     hourglass_top
                   </span>
                 </span>
+
                 <h3>Loading requests...</h3>
                 <p>Please wait while we fetch your service requests.</p>
               </div>
             ) : requestsError ? (
               <div className="sr-state">
                 <span className="sr-state-icon sr-state-icon--danger">
-                  <span className="material-symbols-outlined" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
                     error
                   </span>
                 </span>
+
                 <h3>Failed to load requests</h3>
                 <p>{requestsError}</p>
+
                 <button
                   type="button"
                   className="sr-btn sr-btn--primary"
@@ -1002,18 +1104,26 @@ function ServiceRequests() {
             ) : requests.length === 0 ? (
               <div className="sr-state">
                 <span className="sr-state-icon sr-state-icon--accent">
-                  <span className="material-symbols-outlined" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
                     inbox
                   </span>
                 </span>
+
                 <h3>No Service Requests Yet</h3>
                 <p>You haven&apos;t submitted any service requests.</p>
+
                 <button
                   type="button"
                   className="sr-btn sr-btn--primary"
                   onClick={openCreateModal}
                 >
-                  <span className="material-symbols-outlined" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
                     add
                   </span>
                   <span>New Request</span>
@@ -1022,12 +1132,17 @@ function ServiceRequests() {
             ) : filteredRequests.length === 0 ? (
               <div className="sr-state">
                 <span className="sr-state-icon sr-state-icon--accent">
-                  <span className="material-symbols-outlined" aria-hidden="true">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
                     search_off
                   </span>
                 </span>
+
                 <h3>No matching requests</h3>
                 <p>Try adjusting your search or filter criteria.</p>
+
                 {hasActiveFilters && (
                   <button
                     type="button"
@@ -1055,19 +1170,26 @@ function ServiceRequests() {
                         <th className="sr-th-right">Action</th>
                       </tr>
                     </thead>
+
                     <tbody>
                       {filteredRequests.map((request) => (
                         <tr key={request.request_id}>
                           <td className="sr-cell-id">
                             UCF-{request.request_id}
                           </td>
-                          <td className="sr-cell-subject">{request.subject}</td>
+
+                          <td className="sr-cell-subject">
+                            {request.subject}
+                          </td>
+
                           <td className="sr-cell-muted">
                             {request.department_name}
                           </td>
+
                           <td className="sr-cell-muted">
                             {request.category_name}
                           </td>
+
                           <td>
                             <span
                               className={`sr-priority sr-priority--${getPriorityVariant(
@@ -1077,6 +1199,7 @@ function ServiceRequests() {
                               {formatLabel(request.priority)}
                             </span>
                           </td>
+
                           <td>
                             <span
                               className={`sr-status-badge sr-status-badge--${getStatusVariant(
@@ -1086,9 +1209,11 @@ function ServiceRequests() {
                               {formatLabel(request.status)}
                             </span>
                           </td>
+
                           <td className="sr-cell-date">
                             {formatDate(request.created_at)}
                           </td>
+
                           <td className="sr-td-right">
                             <button
                               type="button"
@@ -1115,6 +1240,7 @@ function ServiceRequests() {
                         <span className="sr-cell-id">
                           UCF-{request.request_id}
                         </span>
+
                         <span
                           className={`sr-status-badge sr-status-badge--${getStatusVariant(
                             request.status
@@ -1131,6 +1257,7 @@ function ServiceRequests() {
                         <span aria-hidden="true">·</span>
                         <span>{request.category_name}</span>
                         <span aria-hidden="true">·</span>
+
                         <span
                           className={`sr-priority sr-priority--${getPriorityVariant(
                             request.priority
@@ -1144,6 +1271,7 @@ function ServiceRequests() {
                         <span className="sr-cell-date">
                           {formatDate(request.created_at)}
                         </span>
+
                         <button
                           type="button"
                           className="sr-link-btn"
@@ -1176,6 +1304,7 @@ function ServiceRequests() {
           >
             <div className="sr-modal-header">
               <h2 id="sr-create-modal-title">Create New Request</h2>
+
               <button
                 type="button"
                 aria-label="Close modal"
@@ -1183,7 +1312,10 @@ function ServiceRequests() {
                 onClick={closeCreateModal}
                 disabled={submitting}
               >
-                <span className="material-symbols-outlined" aria-hidden="true">
+                <span
+                  className="material-symbols-outlined"
+                  aria-hidden="true"
+                >
                   close
                 </span>
               </button>
@@ -1193,7 +1325,10 @@ function ServiceRequests() {
               <div className="sr-modal-body">
                 {submitError && (
                   <div className="sr-alert sr-alert--danger" role="alert">
-                    <span className="material-symbols-outlined" aria-hidden="true">
+                    <span
+                      className="material-symbols-outlined"
+                      aria-hidden="true"
+                    >
                       error
                     </span>
                     <span>{submitError}</span>
@@ -1202,7 +1337,10 @@ function ServiceRequests() {
 
                 {departmentsError && (
                   <div className="sr-alert sr-alert--danger" role="alert">
-                    <span className="material-symbols-outlined" aria-hidden="true">
+                    <span
+                      className="material-symbols-outlined"
+                      aria-hidden="true"
+                    >
                       error
                     </span>
                     <span>{departmentsError}</span>
@@ -1213,8 +1351,11 @@ function ServiceRequests() {
                 <div className="sr-field">
                   <label htmlFor="sr-department">
                     Department{' '}
-                    <span className="sr-required" aria-hidden="true">*</span>
+                    <span className="sr-required" aria-hidden="true">
+                      *
+                    </span>
                   </label>
+
                   <select
                     id="sr-department"
                     name="department"
@@ -1228,6 +1369,7 @@ function ServiceRequests() {
                         ? 'Loading departments...'
                         : 'Select Department'}
                     </option>
+
                     {departments.map((department) => (
                       <option
                         key={department.department_id}
@@ -1237,6 +1379,7 @@ function ServiceRequests() {
                       </option>
                     ))}
                   </select>
+
                   {selectedDepartment?.description && (
                     <span className="sr-field-hint">
                       {selectedDepartment.description}
@@ -1248,15 +1391,20 @@ function ServiceRequests() {
                 <div className="sr-field">
                   <label htmlFor="sr-category">
                     Service Category{' '}
-                    <span className="sr-required" aria-hidden="true">*</span>
+                    <span className="sr-required" aria-hidden="true">
+                      *
+                    </span>
                   </label>
+
                   <select
                     id="sr-category"
                     name="category"
                     value={formData.category}
                     onChange={handleChange}
                     disabled={
-                      !formData.department || loadingCategories || submitting
+                      !formData.department ||
+                      loadingCategories ||
+                      submitting
                     }
                     required
                   >
@@ -1269,6 +1417,7 @@ function ServiceRequests() {
                             ? 'No categories available'
                             : 'Select Service Category'}
                     </option>
+
                     {categories.map((category) => (
                       <option
                         key={category.category_id}
@@ -1278,6 +1427,7 @@ function ServiceRequests() {
                       </option>
                     ))}
                   </select>
+
                   {categoriesError ? (
                     <span className="sr-field-hint sr-field-hint--error">
                       {categoriesError}
@@ -1295,8 +1445,11 @@ function ServiceRequests() {
                 <div className="sr-field">
                   <label htmlFor="sr-subject">
                     Request Subject{' '}
-                    <span className="sr-required" aria-hidden="true">*</span>
+                    <span className="sr-required" aria-hidden="true">
+                      *
+                    </span>
                   </label>
+
                   <input
                     id="sr-subject"
                     name="subject"
@@ -1314,8 +1467,11 @@ function ServiceRequests() {
                 <div className="sr-field">
                   <label htmlFor="sr-description">
                     Description{' '}
-                    <span className="sr-required" aria-hidden="true">*</span>
+                    <span className="sr-required" aria-hidden="true">
+                      *
+                    </span>
                   </label>
+
                   <textarea
                     id="sr-description"
                     name="description"
@@ -1331,6 +1487,7 @@ function ServiceRequests() {
                 {/* Priority */}
                 <div className="sr-field">
                   <label htmlFor="sr-priority">Priority</label>
+
                   <select
                     id="sr-priority"
                     name="priority"
@@ -1355,6 +1512,7 @@ function ServiceRequests() {
                 >
                   Cancel
                 </button>
+
                 <button
                   type="submit"
                   className="sr-btn sr-btn--primary"
@@ -1386,6 +1544,7 @@ function ServiceRequests() {
                 <span className="sr-cell-id">
                   UCF-{selectedRequest.request_id}
                 </span>
+
                 <span
                   className={`sr-status-badge sr-status-badge--${getStatusVariant(
                     selectedRequest.status
@@ -1401,14 +1560,19 @@ function ServiceRequests() {
                 className="sr-modal-close"
                 onClick={() => setSelectedRequest(null)}
               >
-                <span className="material-symbols-outlined" aria-hidden="true">
+                <span
+                  className="material-symbols-outlined"
+                  aria-hidden="true"
+                >
                   close
                 </span>
               </button>
             </div>
 
             <div className="sr-modal-body">
-              <h3 id="sr-details-title">{selectedRequest.subject}</h3>
+              <h3 id="sr-details-title">
+                {selectedRequest.subject}
+              </h3>
 
               <p className="sr-modal-description">
                 {selectedRequest.description}

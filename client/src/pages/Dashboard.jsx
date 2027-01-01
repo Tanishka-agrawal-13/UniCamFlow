@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import '../App.css'
+import AdminDashboard from './AdminDashboard'
+import StaffDashboard from './StaffDashboard'
 
 const API_BASE_URL = 'http://localhost:5000'
 
@@ -23,22 +25,28 @@ function getTodayDateString() {
 function normalizeDateKey(value) {
   if (!value) return ''
   const str = String(value)
+
   if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
     return str
   }
+
   const date = new Date(str)
   if (Number.isNaN(date.getTime())) return ''
+
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
+
   return `${year}-${month}-${day}`
 }
 
 function formatDate(value) {
   const key = normalizeDateKey(value)
   if (!key) return '—'
+
   const [year, month, day] = key.split('-').map(Number)
   const date = new Date(year, month - 1, day)
+
   return date.toLocaleDateString('en-US', {
     month: 'short',
     day: 'numeric',
@@ -48,17 +56,22 @@ function formatDate(value) {
 
 function formatTime(value) {
   if (!value) return ''
+
   const [hourStr, minuteStr] = String(value).split(':')
   const hour = Number(hourStr)
   const minute = Number(minuteStr)
+
   if (Number.isNaN(hour) || Number.isNaN(minute)) return String(value)
+
   const period = hour >= 12 ? 'PM' : 'AM'
   const hour12 = hour % 12 || 12
+
   return `${hour12}:${String(minute).padStart(2, '0')} ${period}`
 }
 
 function formatLabel(value) {
   if (!value) return '—'
+
   return String(value)
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (char) => char.toUpperCase())
@@ -98,6 +111,7 @@ function getBookingStatusTone(status) {
 function readStoredAuth() {
   const token =
     localStorage.getItem('token') || sessionStorage.getItem('token')
+
   const storedUser =
     localStorage.getItem('user') || sessionStorage.getItem('user')
 
@@ -116,31 +130,72 @@ function Dashboard() {
   const navigate = useNavigate()
 
   const [{ token, user }] = useState(readStoredAuth)
+
   const [profile, setProfile] = useState(null)
   const [requests, setRequests] = useState([])
   const [bookings, setBookings] = useState([])
   const [loadingData, setLoadingData] = useState(true)
   const [dataError, setDataError] = useState('')
   const [avatarFailed, setAvatarFailed] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
 
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const profileMenuRef = useRef(null)
 
   const [theme, setTheme] = useState(
-    () => (localStorage.getItem('unicamflow-theme') === 'dark' ? 'dark' : 'light')
+    () => localStorage.getItem('unicamflow-theme') || 'light'
   )
 
+  // Redirect if user is not logged in
+  useEffect(() => {
+    if (!user) {
+      navigate('/login')
+    }
+  }, [user, navigate])
+
+  // Apply theme
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
     localStorage.setItem('unicamflow-theme', theme)
   }, [theme])
 
+  // Fetch unread notifications
   useEffect(() => {
-    if (!token || !user) {
-      navigate('/login')
-      return
+    const storedToken =
+      localStorage.getItem('token') ||
+      sessionStorage.getItem('token')
+
+    if (!storedToken) return
+
+    const fetchUnreadCount = async () => {
+      try {
+        const response = await fetch(
+          `${API_BASE_URL}/api/notifications/unread-count`,
+          {
+            headers: {
+              Authorization: `Bearer ${storedToken}`
+            }
+          }
+        )
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch unread count')
+        }
+
+        const data = await response.json()
+        setUnreadCount(Number(data.unread_count) || 0)
+      } catch (error) {
+        console.error('Unread count error:', error)
+      }
     }
+
+    fetchUnreadCount()
+  }, [])
+
+  // Fetch dashboard data
+  useEffect(() => {
+    if (!token || !user) return
 
     let cancelled = false
 
@@ -169,9 +224,14 @@ function Dashboard() {
 
         if (cancelled) return
 
-        const authFailed = [profileResult, requestsResult, bookingsResult].some(
+        const authFailed = [
+          profileResult,
+          requestsResult,
+          bookingsResult
+        ].some(
           (result) =>
-            result.status === 'fulfilled' && result.value.status === 401
+            result.status === 'fulfilled' &&
+            result.value.status === 401
         )
 
         if (authFailed) {
@@ -183,6 +243,7 @@ function Dashboard() {
 
         if (profileResult.status === 'fulfilled' && profileResult.value.ok) {
           const data = await profileResult.value.json()
+
           if (!cancelled && data.profile) {
             setProfile(data.profile)
             setAvatarFailed(false)
@@ -193,6 +254,7 @@ function Dashboard() {
 
         if (requestsResult.status === 'fulfilled' && requestsResult.value.ok) {
           const data = await requestsResult.value.json()
+
           if (!cancelled && Array.isArray(data.requests)) {
             setRequests(data.requests)
           }
@@ -202,6 +264,7 @@ function Dashboard() {
 
         if (bookingsResult.status === 'fulfilled' && bookingsResult.value.ok) {
           const data = await bookingsResult.value.json()
+
           if (!cancelled && Array.isArray(data.bookings)) {
             setBookings(data.bookings)
           }
@@ -234,6 +297,7 @@ function Dashboard() {
     }
   }, [navigate, token, user])
 
+  // Profile menu and keyboard events
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (
@@ -261,7 +325,9 @@ function Dashboard() {
   }, [])
 
   const handleThemeToggle = () => {
-    setTheme((currentTheme) => (currentTheme === 'light' ? 'dark' : 'light'))
+    setTheme((currentTheme) =>
+      currentTheme === 'light' ? 'dark' : 'light'
+    )
   }
 
   const handleLogout = () => {
@@ -282,22 +348,33 @@ function Dashboard() {
 
   const upcomingBookings = useMemo(() => {
     const todayKey = getTodayDateString()
+
     return bookings
       .filter((booking) => {
         const isActiveStatus =
           booking.status === 'pending' || booking.status === 'approved'
+
         const bookingKey = normalizeDateKey(booking.booking_date)
+
         return isActiveStatus && bookingKey && bookingKey >= todayKey
       })
       .sort((a, b) => {
         const dateA = normalizeDateKey(a.booking_date)
         const dateB = normalizeDateKey(b.booking_date)
+
         if (dateA !== dateB) return dateA.localeCompare(dateB)
-        return String(a.start_time || '').localeCompare(String(b.start_time || ''))
+
+        return String(a.start_time || '').localeCompare(
+          String(b.start_time || '')
+        )
       })
   }, [bookings])
 
-  const recentRequests = useMemo(() => requests.slice(0, 5), [requests])
+  const recentRequests = useMemo(
+    () => requests.slice(0, 5),
+    [requests]
+  )
+
   const displayedUpcomingBookings = useMemo(
     () => upcomingBookings.slice(0, 4),
     [upcomingBookings]
@@ -307,20 +384,48 @@ function Dashboard() {
     return null
   }
 
+  // Admin dashboard
+  if (user.role === 'admin') {
+    return (
+      <AdminDashboard
+        user={user}
+        onLogout={handleLogout}
+      />
+    )
+  }
+
+  // Staff dashboard
+  if (user.role === 'staff') {
+    return (
+      <StaffDashboard
+        user={user}
+        onLogout={handleLogout}
+        theme={theme}
+        onThemeToggle={handleThemeToggle}
+        unreadCount={unreadCount}
+      />
+    )
+  }
+
+  // Student dashboard
   const displayName = profile?.name || user.name || 'Student'
   const firstName = displayName.trim().split(/\s+/)[0] || displayName
   const studentId = profile?.student_id || user.student_id || 'Not assigned'
   const departmentLabel = profile?.department_name || 'Student Portal'
   const initials = getInitials(displayName)
+
   const avatarUrl =
     profile?.profile_image && !avatarFailed
       ? `${API_BASE_URL}/uploads/profile/${profile.profile_image}`
       : null
+
   const accountDetails = profile
     ? [
         { label: 'Student ID', value: profile.student_id || 'Not assigned' },
         profile.email ? { label: 'Email', value: profile.email } : null,
-        profile.role ? { label: 'Role', value: formatLabel(profile.role) } : null
+        profile.role
+          ? { label: 'Role', value: formatLabel(profile.role) }
+          : null
       ].filter(Boolean)
     : []
 
@@ -464,7 +569,7 @@ function Dashboard() {
             </div>
 
             <div className="sd-header-right">
-              {/* Theme Toggle (Light / Dark) */}
+              {/* Theme Toggle */}
               <button
                 type="button"
                 aria-label={
@@ -485,18 +590,22 @@ function Dashboard() {
                 </span>
               </button>
 
-              {/* Notifications Bell (temporary UI-only mock unread badge) */}
+              {/* Notifications */}
               <button
                 type="button"
-                aria-label="View notifications (2 unread)"
+                aria-label={`View notifications (${unreadCount} unread)`}
                 className="sd-icon-btn sd-notifications-btn"
+                onClick={() => navigate('/notifications')}
               >
                 <span className="material-symbols-outlined" aria-hidden="true">
                   notifications
                 </span>
-                <span className="sd-unread-badge" aria-hidden="true">
-                  2
-                </span>
+
+                {unreadCount > 0 && (
+                  <span className="sd-unread-badge" aria-hidden="true">
+                    {unreadCount}
+                  </span>
+                )}
               </button>
 
               {/* Profile Dropdown */}
@@ -521,7 +630,11 @@ function Dashboard() {
                       initials
                     )}
                   </span>
-                  <span className="sd-profile-trigger-name">{displayName}</span>
+
+                  <span className="sd-profile-trigger-name">
+                    {displayName}
+                  </span>
+
                   <span
                     className="material-symbols-outlined sd-chevron"
                     aria-hidden="true"
@@ -538,7 +651,9 @@ function Dashboard() {
                   >
                     <div className="sd-dropdown-header">
                       <p className="sd-dropdown-name">{displayName}</p>
-                      <p className="sd-dropdown-id">Student ID · {studentId}</p>
+                      <p className="sd-dropdown-id">
+                        Student ID · {studentId}
+                      </p>
                     </div>
 
                     <Link
@@ -597,7 +712,9 @@ function Dashboard() {
                 </span>
                 <span>{departmentLabel}</span>
               </span>
+
               <h2>Welcome, {firstName}!</h2>
+
               {accountDetails.length > 0 && (
                 <div className="sd-welcome-meta">
                   {accountDetails.map((item) => (
@@ -639,6 +756,7 @@ function Dashboard() {
                   </span>
                 </span>
               </div>
+
               <div className="sd-kpi-bottom">
                 <p className="sd-kpi-value">
                   {loadingData ? '—' : requests.length}
@@ -656,6 +774,7 @@ function Dashboard() {
                   </span>
                 </span>
               </div>
+
               <div className="sd-kpi-bottom">
                 <p className="sd-kpi-value">
                   {loadingData ? '—' : pendingRequestsCount}
@@ -675,6 +794,7 @@ function Dashboard() {
                   </span>
                 </span>
               </div>
+
               <div className="sd-kpi-bottom">
                 <p className="sd-kpi-value">
                   {loadingData ? '—' : bookings.length}
@@ -692,6 +812,7 @@ function Dashboard() {
                   </span>
                 </span>
               </div>
+
               <div className="sd-kpi-bottom">
                 <p className="sd-kpi-value">
                   {loadingData ? '—' : upcomingBookings.length}
@@ -721,6 +842,7 @@ function Dashboard() {
                   <h3>Book a Resource</h3>
                   <p>Find and reserve campus facilities.</p>
                 </div>
+
                 <div>
                   <button
                     type="button"
@@ -745,6 +867,7 @@ function Dashboard() {
                   <h3>Submit a Request</h3>
                   <p>Contact university departments.</p>
                 </div>
+
                 <div>
                   <button
                     type="button"
@@ -769,6 +892,7 @@ function Dashboard() {
                   <h3>Report an Issue</h3>
                   <p>Report maintenance problems.</p>
                 </div>
+
                 <div>
                   <button
                     type="button"
@@ -782,7 +906,7 @@ function Dashboard() {
             </div>
           </section>
 
-          {/* Recent Service Requests & Upcoming Bookings Grid */}
+          {/* Recent Service Requests & Upcoming Bookings */}
           <div className="sd-activity-grid">
             {/* Recent Service Requests Table */}
             <section className="sd-panel sd-panel--requests">
@@ -794,7 +918,9 @@ function Dashboard() {
               </div>
 
               {loadingData ? (
-                <div className="sd-loading-state">Loading service requests...</div>
+                <div className="sd-loading-state">
+                  Loading service requests...
+                </div>
               ) : recentRequests.length > 0 ? (
                 <div className="sd-table-wrap">
                   <table className="sd-table">
@@ -808,6 +934,7 @@ function Dashboard() {
                         <th>Date</th>
                       </tr>
                     </thead>
+
                     <tbody>
                       {recentRequests.map((req) => (
                         <tr key={req.request_id}>
@@ -848,6 +975,7 @@ function Dashboard() {
                       inbox
                     </span>
                   </div>
+
                   <div className="sd-empty-copy">
                     <h3>No service requests yet</h3>
                     <p>
@@ -855,6 +983,7 @@ function Dashboard() {
                       can track its progress right here.
                     </p>
                   </div>
+
                   <button
                     type="button"
                     className="sd-primary-btn sd-primary-btn--lg"
@@ -876,7 +1005,9 @@ function Dashboard() {
               </div>
 
               {loadingData ? (
-                <div className="sd-loading-state">Loading bookings...</div>
+                <div className="sd-loading-state">
+                  Loading bookings...
+                </div>
               ) : displayedUpcomingBookings.length > 0 ? (
                 <div className="sd-bookings-list">
                   {displayedUpcomingBookings.map((booking) => (
@@ -894,6 +1025,7 @@ function Dashboard() {
                           {formatLabel(booking.status)}
                         </span>
                       </div>
+
                       <div className="sd-booking-meta">
                         <span>{formatDate(booking.booking_date)}</span>
                         <span aria-hidden="true">·</span>
@@ -915,6 +1047,7 @@ function Dashboard() {
                       event_busy
                     </span>
                   </div>
+
                   <div className="sd-empty-copy sd-empty-copy--narrow">
                     <h3>No upcoming bookings</h3>
                     <p>
@@ -922,6 +1055,7 @@ function Dashboard() {
                       upcoming schedule here.
                     </p>
                   </div>
+
                   <button
                     type="button"
                     className="sd-primary-btn sd-primary-btn--lg"

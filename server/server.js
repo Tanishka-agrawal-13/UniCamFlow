@@ -1,20 +1,32 @@
 const express = require('express')
 const cors = require('cors')
 require('dotenv').config()
+
 const authMiddleware = require('./middleware/authMiddleware')
 const db = require('./config/db')
+const path = require('path')
+
 const authRoutes = require('./routes/authRoutes')
 const serviceRequestRoutes = require('./routes/serviceRequestRoutes')
 const bookingRoutes = require('./routes/bookingRoutes')
 const resourceAdminRoutes = require('./routes/resourceAdminRoutes')
 const profileRoutes = require('./routes/profileRoutes')
 const maintenanceRoutes = require('./routes/maintenanceRoutes')
-const path = require('path')
+const notificationRoutes = require('./routes/notificationRoutes')
+
+const adminDashboardRoutes = require('./routes/adminDashboardRoutes')
+const adminStudentRoutes = require('./routes/adminStudentRoutes')
+const adminServiceRequestRoutes = require('./routes/adminServiceRequestRoutes')
+const adminMaintenanceRoutes = require('./routes/adminMaintenanceRoutes')
+const adminFacultyRoutes = require('./routes/adminFacultyRoutes')
+
+const staffRoutes = require('./routes/staffRoutes')
 
 const app = express()
 
 app.use(cors())
 app.use(express.json())
+
 app.use(
   '/uploads',
   express.static(path.join(__dirname, 'uploads'))
@@ -23,16 +35,22 @@ app.use(
 app.use('/api/auth', authRoutes)
 app.use('/api/service-requests', serviceRequestRoutes)
 app.use('/api/bookings', bookingRoutes)
-app.use(
-  '/api/admin/resources',
-  resourceAdminRoutes
-)
+app.use('/api/admin/resources', resourceAdminRoutes)
 app.use('/api/profile', profileRoutes)
 app.use('/api/maintenance', maintenanceRoutes)
+app.use('/api/notifications', notificationRoutes)
+
+app.use('/api/admin/dashboard', adminDashboardRoutes)
+app.use('/api/admin/students', adminStudentRoutes)
+app.use('/api/admin/service-requests', adminServiceRequestRoutes)
+app.use('/api/admin/maintenance', adminMaintenanceRoutes)
+app.use('/api/admin/faculty', adminFacultyRoutes)
+
+app.use('/api/staff', staffRoutes)
 
 app.get('/', (req, res) => {
   res.json({
-    message: 'UniCamFlow backend is running 🚀'
+    message: 'UniCamFlow backend is running'
   })
 })
 
@@ -41,7 +59,7 @@ app.get('/test-db', async (req, res) => {
     const [rows] = await db.query('SELECT 1 AS connected')
 
     res.json({
-      message: 'Database connected successfully 🚀',
+      message: 'Database connected successfully',
       result: rows
     })
   } catch (error) {
@@ -78,9 +96,11 @@ app.get('/api/auth/me', authMiddleware, async (req, res) => {
 
     res.json({
       message: 'Authenticated user',
-      user: users[0]
+      user: {
+        ...users[0],
+        institution_name: req.user.institution_name
+      }
     })
-
   } catch (error) {
     console.error(error)
 

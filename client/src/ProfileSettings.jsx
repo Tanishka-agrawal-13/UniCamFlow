@@ -1,680 +1,1179 @@
-import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import './App.css'
 
-const API_URL = 'http://localhost:5000'
+const API_BASE_URL = 'http://localhost:5000'
 
-const themes = [
+const THEMES = [
   {
     id: 'light',
     name: 'Light',
-    icon: '☀️'
+    icon: 'light_mode',
+    bg: '#f8f7f4',
+    surface: '#ffffff',
+    accent: '#6d5dfc',
+    ink: '#111827'
   },
   {
     id: 'dark',
     name: 'Dark',
-    icon: '🌙'
+    icon: 'dark_mode',
+    bg: '#0f1117',
+    surface: '#1b1f29',
+    accent: '#8b7cff',
+    ink: '#f3f4f6'
   },
   {
     id: 'lavender',
     name: 'Lavender',
-    icon: '💜'
+    icon: 'palette',
+    bg: '#f3e8ff',
+    surface: '#f8f1ff',
+    accent: '#9b5de5',
+    ink: '#342044'
   },
   {
     id: 'ocean',
     name: 'Ocean',
-    icon: '🌊'
+    icon: 'water',
+    bg: '#dff3f8',
+    surface: '#eaf8fb',
+    accent: '#0789a8',
+    ink: '#103b46'
   },
   {
     id: 'sage',
     name: 'Sage',
-    icon: '🌿'
+    icon: 'eco',
+    bg: '#e7f2e8',
+    surface: '#f0f8f1',
+    accent: '#5f9369',
+    ink: '#24382a'
   },
   {
     id: 'rose',
     name: 'Rose',
-    icon: '🌹'
+    icon: 'local_florist',
+    bg: '#fce8ed',
+    surface: '#fff0f3',
+    accent: '#e45b78',
+    ink: '#43252e'
   },
   {
     id: 'midnight',
     name: 'Midnight',
-    icon: '🌌'
+    icon: 'nights_stay',
+    bg: '#07111f',
+    surface: '#10213a',
+    accent: '#38bdf8',
+    ink: '#eef6ff',
+    wide: true
   }
 ]
 
-function ProfileSettings() {
-  const navigate = useNavigate()
-  const fileInputRef = useRef(null)
+function readStoredAuth() {
+  const token =
+    localStorage.getItem('token') || sessionStorage.getItem('token')
+  const storedUser =
+    localStorage.getItem('user') || sessionStorage.getItem('user')
 
-  const [profile, setProfile] = useState(null)
-  const [name, setName] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [uploading, setUploading] = useState(false)
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-
-  const [theme, setTheme] = useState(
-    localStorage.getItem('unicamflow-theme') || 'light'
-  )
-
-  const getToken = () => {
-    return (
-      localStorage.getItem('token') ||
-      sessionStorage.getItem('token')
-    )
+  if (!token || !storedUser) {
+    return { token: null, user: null }
   }
 
-  useEffect(() => {
-    document.documentElement.setAttribute(
-      'data-theme',
-      theme
-    )
+  try {
+    return { token, user: JSON.parse(storedUser) }
+  } catch {
+    return { token: null, user: null }
+  }
+}
 
-    localStorage.setItem(
-      'unicamflow-theme',
-      theme
-    )
+function persistStoredUserName(newName) {
+  ;['localStorage', 'sessionStorage'].forEach((storageName) => {
+    const storage = window[storageName]
+    const raw = storage.getItem('user')
+    if (!raw) return
+    try {
+      const parsed = JSON.parse(raw)
+      parsed.name = newName
+      storage.setItem('user', JSON.stringify(parsed))
+    } catch {
+      // Ignore malformed stored JSON
+    }
+  })
+}
+
+function getInitials(name) {
+  if (!name || typeof name !== 'string') return 'S'
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'S'
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase()
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
+}
+
+function formatLabel(value) {
+  if (!value) return '—'
+  return String(value)
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+}
+
+function formatDate(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  })
+}
+
+function ProfileSettings() {
+  const navigate = useNavigate()
+  const nameInputRef = useRef(null)
+  const profileMenuRef = useRef(null)
+
+  const [{ token, user }] = useState(readStoredAuth)
+
+  const [profile, setProfile] = useState(null)
+  const [institutionName, setInstitutionName] = useState(
+    () => user?.institution_name || ''
+  )
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [avatarFailed, setAvatarFailed] = useState(false)
+
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
+  const [isEditing, setIsEditing] = useState(false)
+  const [draftName, setDraftName] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const [successMessage, setSuccessMessage] = useState('')
+  const [actionError, setActionError] = useState('')
+
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem('unicamflow-theme') || 'light'
+  )
+
+  const clearAuthAndRedirect = useCallback(() => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    sessionStorage.removeItem('token')
+    sessionStorage.removeItem('user')
+    navigate('/login')
+  }, [navigate])
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    localStorage.setItem('unicamflow-theme', theme)
   }, [theme])
 
+  const loadProfileData = useCallback(async () => {
+    if (!token) return
+
+    setLoading(true)
+    setLoadError('')
+
+    const headers = { Authorization: `Bearer ${token}` }
+
+    const [profileResult, meResult, unreadResult] = await Promise.allSettled([
+      fetch(`${API_BASE_URL}/api/profile`, { headers }),
+      fetch(`${API_BASE_URL}/api/auth/me`, { headers }),
+      fetch(`${API_BASE_URL}/api/notifications/unread-count`, { headers })
+    ])
+
+    const authFailed = [profileResult, meResult, unreadResult].some(
+      (result) =>
+        result.status === 'fulfilled' && result.value.status === 401
+    )
+
+    if (authFailed) {
+      clearAuthAndRedirect()
+      return
+    }
+
+    if (profileResult.status === 'fulfilled') {
+      try {
+        const data = await profileResult.value.json()
+        if (profileResult.value.ok && data.profile) {
+          setProfile(data.profile)
+          setDraftName(data.profile.name || '')
+          setAvatarFailed(false)
+        } else {
+          setLoadError(data.message || 'Failed to load profile.')
+        }
+      } catch {
+        setLoadError('Failed to load profile.')
+      }
+    } else {
+      setLoadError(
+        'Unable to connect to the server. Please check your connection and try again.'
+      )
+    }
+
+    if (meResult.status === 'fulfilled' && meResult.value.ok) {
+      try {
+        const data = await meResult.value.json()
+        if (data.user?.institution_name) {
+          setInstitutionName(data.user.institution_name)
+        }
+      } catch {
+        // Keep stored institution_name fallback
+      }
+    }
+
+    if (unreadResult.status === 'fulfilled' && unreadResult.value.ok) {
+      try {
+        const data = await unreadResult.value.json()
+        setUnreadCount(Number(data.unread_count) || 0)
+      } catch {
+        // Ignore badge fetch errors
+      }
+    }
+
+    setLoading(false)
+  }, [token, clearAuthAndRedirect])
+
   useEffect(() => {
-    fetchProfile()
-  }, [])
+    if (!token || !user) {
+      navigate('/login')
+      return
+    }
 
-  const fetchProfile = async () => {
-    try {
-      const token = getToken()
+    let cancelled = false
+    const headers = { Authorization: `Bearer ${token}` }
 
-      if (!token) {
-        navigate('/login')
+    const fetchInitial = async () => {
+      const [profileResult, meResult, unreadResult] = await Promise.allSettled([
+        fetch(`${API_BASE_URL}/api/profile`, { headers }),
+        fetch(`${API_BASE_URL}/api/auth/me`, { headers }),
+        fetch(`${API_BASE_URL}/api/notifications/unread-count`, { headers })
+      ])
+
+      if (cancelled) return
+
+      const authFailed = [profileResult, meResult, unreadResult].some(
+        (result) =>
+          result.status === 'fulfilled' && result.value.status === 401
+      )
+
+      if (authFailed) {
+        clearAuthAndRedirect()
         return
       }
 
-      const response = await fetch(
-        `${API_URL}/api/profile`,
-        {
-          headers: {
-            Authorization: `Bearer ${token}`
+      if (profileResult.status === 'fulfilled') {
+        try {
+          const data = await profileResult.value.json()
+          if (!cancelled) {
+            if (profileResult.value.ok && data.profile) {
+              setProfile(data.profile)
+              setDraftName(data.profile.name || '')
+              setAvatarFailed(false)
+            } else {
+              setLoadError(data.message || 'Failed to load profile.')
+            }
+          }
+        } catch {
+          if (!cancelled) {
+            setLoadError('Failed to load profile.')
           }
         }
-      )
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || 'Failed to load profile'
+      } else if (!cancelled) {
+        setLoadError(
+          'Unable to connect to the server. Please check your connection and try again.'
         )
       }
 
-      setProfile(data.profile)
-      setName(data.profile.name || '')
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
+      if (meResult.status === 'fulfilled' && meResult.value.ok) {
+        try {
+          const data = await meResult.value.json()
+          if (!cancelled && data.user?.institution_name) {
+            setInstitutionName(data.user.institution_name)
+          }
+        } catch {
+          // Keep stored institution_name fallback
+        }
+      }
+
+      if (unreadResult.status === 'fulfilled' && unreadResult.value.ok) {
+        try {
+          const data = await unreadResult.value.json()
+          if (!cancelled) {
+            setUnreadCount(Number(data.unread_count) || 0)
+          }
+        } catch {
+          // Ignore badge fetch errors
+        }
+      }
+
+      if (!cancelled) {
+        setLoading(false)
+      }
     }
+
+    fetchInitial()
+
+    return () => {
+      cancelled = true
+    }
+  }, [token, user, navigate, clearAuthAndRedirect])
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target)
+      ) {
+        setProfileMenuOpen(false)
+      }
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setProfileMenuOpen(false)
+        setSidebarOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [])
+
+  const handleStartEdit = () => {
+    setActionError('')
+    setSuccessMessage('')
+    setDraftName(profile?.name || '')
+    setIsEditing(true)
+    setTimeout(() => {
+      nameInputRef.current?.focus()
+    }, 0)
   }
 
-  const handleSaveName = async (e) => {
-    e.preventDefault()
+  const handleCancelEdit = () => {
+    setActionError('')
+    setDraftName(profile?.name || '')
+    setIsEditing(false)
+  }
 
-    if (!name.trim()) {
-      setError('Name cannot be empty')
+  const handleSaveProfile = async (event) => {
+    event.preventDefault()
+
+    const trimmedName = draftName.trim()
+    if (!trimmedName) {
+      setActionError('Full name is required.')
       return
     }
 
     try {
       setSaving(true)
-      setError('')
-      setMessage('')
+      setActionError('')
+      setSuccessMessage('')
 
-      const token = getToken()
+      const response = await fetch(`${API_BASE_URL}/api/profile`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ name: trimmedName })
+      })
 
-      const response = await fetch(
-        `${API_URL}/api/profile`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            name: name.trim()
-          })
-        }
-      )
+      if (response.status === 401) {
+        clearAuthAndRedirect()
+        return
+      }
 
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(
-          data.message || 'Failed to update profile'
-        )
+        setActionError(data.message || 'Failed to update profile.')
+        return
       }
 
-      setProfile((current) => ({
-        ...current,
-        name: name.trim()
-      }))
-
-      setMessage('Profile updated successfully')
-    } catch (err) {
-      setError(err.message)
+      setProfile((current) =>
+        current ? { ...current, name: trimmedName } : current
+      )
+      persistStoredUserName(trimmedName)
+      setIsEditing(false)
+      setSuccessMessage('Profile details updated successfully.')
+    } catch {
+      setActionError('Unable to update profile. Please try again.')
     } finally {
       setSaving(false)
     }
   }
 
-  const handleImageChange = async (e) => {
-    const file = e.target.files?.[0]
-
-    if (!file) {
-      return
-    }
-
-    const allowedTypes = [
-      'image/jpeg',
-      'image/png',
-      'image/webp'
-    ]
-
-    if (!allowedTypes.includes(file.type)) {
-      setError(
-        'Please select a JPG, PNG or WebP image.'
-      )
-      e.target.value = ''
-      return
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Image size must be less than 5 MB.')
-      e.target.value = ''
-      return
-    }
-
-    try {
-      setUploading(true)
-      setError('')
-      setMessage('')
-
-      const token = getToken()
-
-      const formData = new FormData()
-
-      formData.append(
-        'profile_image',
-        file
-      )
-
-      const response = await fetch(
-        `${API_URL}/api/profile/image`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`
-          },
-          body: formData
-        }
-      )
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.message ||
-          'Failed to upload profile picture'
-        )
-      }
-
-      setProfile((current) => ({
-        ...current,
-        profile_image: data.profile_image
-      }))
-
-      setMessage(
-        'Profile picture updated successfully'
-      )
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setUploading(false)
-      e.target.value = ''
-    }
+  if (!user) {
+    return null
   }
 
-  const handleRemoveImage = async () => {
-    try {
-      setUploading(true)
-      setError('')
-      setMessage('')
-
-      const token = getToken()
-
-      const response = await fetch(
-        `${API_URL}/api/profile/image`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      )
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          data.message ||
-          'Failed to remove profile picture'
-        )
-      }
-
-      setProfile((current) => ({
-        ...current,
-        profile_image: null
-      }))
-
-      setMessage(
-        'Profile picture removed successfully'
-      )
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  const getProfileImageUrl = () => {
-    if (!profile?.profile_image) {
-      return null
-    }
-
-    return `${API_URL}/uploads/profile/${profile.profile_image}`
-  }
-
-  const getInitials = () => {
-    if (!profile?.name) {
-      return '?'
-    }
-
-    return profile.name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part[0])
-      .join('')
-      .toUpperCase()
-  }
-
-  const handleLogout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    sessionStorage.removeItem('token')
-    sessionStorage.removeItem('user')
-
-    navigate('/login')
-  }
-
-  if (loading) {
-    return (
-      <div className="profile-page">
-        <div className="profile-loading">
-          Loading profile...
-        </div>
-      </div>
-    )
-  }
+  const displayName = profile?.name || user.name || 'Student'
+  const roleLabel = formatLabel(profile?.role || user.role || 'student')
+  const studentId = profile?.student_id || user.student_id || ''
+  const isStudent = (profile?.role || user.role) === 'student'
+  const initials = getInitials(displayName)
+  const avatarUrl =
+    profile?.profile_image && !avatarFailed
+      ? `${API_BASE_URL}/uploads/profile/${profile.profile_image}`
+      : null
+  const activeThemeObj =
+    THEMES.find((item) => item.id === theme) || THEMES[0]
 
   return (
-    <div className="profile-page">
+    <div className="sr-layout">
+      {sidebarOpen && (
+        <div
+          className="sr-backdrop"
+          aria-hidden="true"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
-      <header className="profile-topbar">
-        <div>
-          <button
-            className="profile-back-btn"
-            onClick={() => navigate('/dashboard')}
-          >
-            ← Dashboard
-          </button>
-        </div>
-
-        <div className="profile-topbar-brand">
-          UniCam<span>Flow</span>
-        </div>
-
-        <button
-          className="profile-logout-btn"
-          onClick={handleLogout}
-        >
-          Logout
-        </button>
-      </header>
-
-
-      <main className="profile-container">
-
-        <div className="profile-heading">
-          <p className="section-eyebrow">
-            ACCOUNT
-          </p>
-
-          <h1>Profile & Settings</h1>
-
-          <p>
-            Manage your profile, appearance and
-            account preferences.
-          </p>
-        </div>
-
-
-        {message && (
-          <div className="profile-message success">
-            {message}
-          </div>
-        )}
-
-        {error && (
-          <div className="profile-message error">
-            {error}
-          </div>
-        )}
-
-
-        {/* PROFILE */}
-
-        <section className="profile-section">
-
-          <div className="profile-section-heading">
-            <div>
-              <h2>Profile</h2>
-              <p>
-                Your personal information and profile picture.
-              </p>
-            </div>
-          </div>
-
-
-          <div className="profile-card">
-
-            <div className="profile-picture-area">
-
-              <div className="profile-avatar-large">
-                {getProfileImageUrl() ? (
-                  <img
-                    src={getProfileImageUrl()}
-                    alt="Profile"
+      {/* Sidebar Navigation */}
+      <aside
+        aria-label="Student portal navigation"
+        className={`sr-sidebar${sidebarOpen ? ' sr-sidebar--open' : ''}`}
+      >
+        <div className="sr-sidebar-inner">
+          <div className="sr-sidebar-header">
+            <Link
+              to="/dashboard"
+              className="sr-brand"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <span className="sr-brand-mark" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M12 3L3 7.5L12 12L21 7.5L12 3Z"
+                    fill="#FFFFFF"
                   />
-                ) : (
-                  <span>
-                    {getInitials()}
+                  <path
+                    d="M6 10.5V16.5C6 18.433 8.68629 20 12 20C15.3137 20 18 18.433 18 16.5V10.5L12 13.5L6 10.5Z"
+                    fill="rgba(255,255,255,0.82)"
+                  />
+                </svg>
+              </span>
+
+              <span className="sr-brand-name">UniCamFlow</span>
+            </Link>
+
+            <button
+              type="button"
+              aria-label="Close navigation menu"
+              className="sr-sidebar-close"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                close
+              </span>
+            </button>
+          </div>
+
+          <nav className="sr-nav">
+            <Link
+              to="/dashboard"
+              className="sr-nav-link"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                dashboard
+              </span>
+              <span>Overview</span>
+            </Link>
+
+            <Link
+              to="/service-requests"
+              className="sr-nav-link"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                assignment
+              </span>
+              <span>Service Requests</span>
+            </Link>
+
+            <Link
+              to="/resource-booking"
+              className="sr-nav-link"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                event_available
+              </span>
+              <span>Resource Booking</span>
+            </Link>
+
+            <Link
+              to="/maintenance"
+              className="sr-nav-link"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                build
+              </span>
+              <span>Maintenance</span>
+            </Link>
+
+            <Link
+              to="/profile-settings"
+              aria-current="page"
+              className="sr-nav-link sr-nav-link--active"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                person
+              </span>
+              <span>Profile Settings</span>
+            </Link>
+          </nav>
+
+          {/* Bottom Logout Action (matching Stitch design) */}
+          <div className="sp-sidebar-footer">
+            <button
+              type="button"
+              className="sp-sidebar-logout"
+              onClick={clearAuthAndRedirect}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">
+                logout
+              </span>
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Workspace */}
+      <div className="sr-workspace">
+        {/* Top Navigation Bar */}
+        <header className="sr-topbar">
+          <div className="sr-topbar-inner">
+            <div className="sr-topbar-left">
+              <button
+                type="button"
+                aria-label="Open navigation menu"
+                className="sr-mobile-menu-btn"
+                onClick={() => setSidebarOpen(true)}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  menu
+                </span>
+              </button>
+
+              <div className="sr-topbar-title">
+                <span className="sr-topbar-section">My Profile</span>
+                <span className="sr-topbar-user">Welcome, {displayName}</span>
+              </div>
+            </div>
+
+            <div className="sr-topbar-right">
+              <button
+                type="button"
+                aria-label={`View notifications (${unreadCount} unread)`}
+                className="sr-icon-btn sd-notifications-btn"
+                onClick={() => navigate('/notifications')}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  notifications
+                </span>
+                {unreadCount > 0 && (
+                  <span className="sd-unread-badge" aria-hidden="true">
+                    {unreadCount}
                   </span>
                 )}
-              </div>
+              </button>
 
-              <div className="profile-picture-actions">
-
-                <h3>Profile picture</h3>
-
-                <p>
-                  JPG, PNG or WebP · Maximum 5 MB
-                </p>
-
-                <div className="profile-picture-buttons">
-
-                  <button
-                    className="primary-btn"
-                    onClick={() =>
-                      fileInputRef.current?.click()
-                    }
-                    disabled={uploading}
+              <div className="sr-profile-menu" ref={profileMenuRef}>
+                <button
+                  type="button"
+                  aria-expanded={profileMenuOpen}
+                  aria-haspopup="true"
+                  aria-controls="sp-profile-dropdown"
+                  className="sr-profile-trigger"
+                  onClick={() => setProfileMenuOpen((open) => !open)}
+                >
+                  <span className="sr-avatar">
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={displayName}
+                        className="sr-avatar-img"
+                        onError={() => setAvatarFailed(true)}
+                      />
+                    ) : (
+                      initials
+                    )}
+                  </span>
+                  <span className="sr-profile-name">{displayName}</span>
+                  <span
+                    className="material-symbols-outlined sr-chevron"
+                    aria-hidden="true"
                   >
-                    {uploading
-                      ? 'Uploading...'
-                      : 'Change Photo'}
-                  </button>
+                    expand_more
+                  </span>
+                </button>
 
-                  {profile?.profile_image && (
-                    <button
-                      className="secondary-btn"
-                      onClick={handleRemoveImage}
-                      disabled={uploading}
+                {profileMenuOpen && (
+                  <div
+                    id="sp-profile-dropdown"
+                    role="menu"
+                    className="sr-dropdown"
+                  >
+                    <div className="sr-dropdown-header">
+                      <p className="sr-dropdown-name">{displayName}</p>
+                      <p className="sr-dropdown-id">
+                        {isStudent
+                          ? `Student ID · ${studentId || 'Not assigned'}`
+                          : roleLabel}
+                      </p>
+                    </div>
+
+                    <Link
+                      to="/profile-settings"
+                      role="menuitem"
+                      className="sr-dropdown-item"
+                      onClick={() => setProfileMenuOpen(false)}
                     >
-                      Remove
+                      <span
+                        className="material-symbols-outlined"
+                        aria-hidden="true"
+                      >
+                        person
+                      </span>
+                      <span>Profile Settings</span>
+                    </Link>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="sr-dropdown-item sr-dropdown-item--btn"
+                      onClick={clearAuthAndRedirect}
+                    >
+                      <span
+                        className="material-symbols-outlined"
+                        aria-hidden="true"
+                      >
+                        logout
+                      </span>
+                      <span>Logout</span>
                     </button>
-                  )}
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleImageChange}
-                    hidden
-                  />
-
-                </div>
-
+                  </div>
+                )}
               </div>
+            </div>
+          </div>
+        </header>
 
+        {/* Main Content */}
+        <main id="profile-page" className="sr-main">
+          {/* Page Header with Edit Profile button (matching Stitch) */}
+          <section className="sr-page-header">
+            <div>
+              <h1>My Profile</h1>
+              <p>Manage your personal information and account details.</p>
             </div>
 
+            {!loading && !loadError && !isEditing && (
+              <button
+                type="button"
+                className="sr-btn sr-btn--primary sr-new-request-btn"
+                onClick={handleStartEdit}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  edit
+                </span>
+                <span>Edit Profile</span>
+              </button>
+            )}
+          </section>
 
-            <div className="profile-divider" />
-
-
-            <form
-              className="profile-form"
-              onSubmit={handleSaveName}
+          {actionError && (
+            <div
+              className="sr-alert sr-alert--danger sr-alert--dismissible"
+              role="alert"
             >
-
-              <div className="profile-form-group">
-                <label>Name</label>
-
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) =>
-                    setName(e.target.value)
-                  }
-                  placeholder="Enter your name"
-                />
+              <div className="sr-alert-content">
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  error
+                </span>
+                <span>{actionError}</span>
               </div>
+              <button
+                type="button"
+                aria-label="Dismiss error message"
+                className="sr-alert-close"
+                onClick={() => setActionError('')}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+          )}
 
-              <div className="profile-form-group">
-                <label>Email</label>
-
-                <input
-                  type="email"
-                  value={profile?.email || ''}
-                  disabled
-                />
+          {loading ? (
+            <section className="sr-card">
+              <div className="sr-state">
+                <span className="sr-state-icon sr-state-icon--accent">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
+                    hourglass_top
+                  </span>
+                </span>
+                <h3>Loading profile...</h3>
+                <p>Please wait while we fetch your account details.</p>
               </div>
-
-              <div className="profile-form-group">
-                <label>Student ID</label>
-
-                <input
-                  type="text"
-                  value={
-                    profile?.student_id || 'Not assigned'
-                  }
-                  disabled
-                />
-              </div>
-
-              <div className="profile-form-group">
-                <label>Department</label>
-
-                <input
-                  type="text"
-                  value={
-                    profile?.department_name ||
-                    'Not assigned'
-                  }
-                  disabled
-                />
-              </div>
-
-              <div className="profile-form-group">
-                <label>Account role</label>
-
-                <input
-                  type="text"
-                  value={
-                    profile?.role
-                      ? profile.role
-                          .charAt(0)
-                          .toUpperCase() +
-                        profile.role.slice(1)
-                      : ''
-                  }
-                  disabled
-                />
-              </div>
-
-              <div className="profile-save-row">
+            </section>
+          ) : loadError ? (
+            <section className="sr-card">
+              <div className="sr-state">
+                <span className="sr-state-icon sr-state-icon--danger">
+                  <span
+                    className="material-symbols-outlined"
+                    aria-hidden="true"
+                  >
+                    error
+                  </span>
+                </span>
+                <h3>Unable to load profile</h3>
+                <p>{loadError}</p>
                 <button
-                  type="submit"
-                  className="primary-btn"
-                  disabled={saving}
+                  type="button"
+                  className="sr-btn sr-btn--primary"
+                  onClick={loadProfileData}
                 >
-                  {saving
-                    ? 'Saving...'
-                    : 'Save Changes'}
+                  Try Again
                 </button>
               </div>
-
-            </form>
-
-          </div>
-
-        </section>
-
-
-        {/* APPEARANCE */}
-
-        <section className="profile-section">
-
-          <div className="profile-section-heading">
-            <div>
-              <h2>Appearance</h2>
-
-              <p>
-                Choose how UniCamFlow looks across the application.
-              </p>
-            </div>
-          </div>
-
-
-          <div className="theme-grid">
-
-            {themes.map((item) => (
-              <button
-                key={item.id}
-                className={`theme-option ${
-                  theme === item.id
-                    ? 'selected'
-                    : ''
-                }`}
-                onClick={() =>
-                  setTheme(item.id)
-                }
+            </section>
+          ) : (
+            <>
+              {/* Profile Summary Card */}
+              <section
+                aria-label="Profile Information"
+                className="sp-overview-card"
               >
+                <div className="sp-overview-identity">
+                  <div className="sp-avatar-wrap">
+                    <div className="sp-avatar">
+                      {avatarUrl ? (
+                        <img
+                          src={avatarUrl}
+                          alt={displayName}
+                          onError={() => setAvatarFailed(true)}
+                        />
+                      ) : (
+                        <span>{initials}</span>
+                      )}
+                    </div>
+                  </div>
 
-                <span className="theme-option-icon">
-                  {item.icon}
-                </span>
+                  <div className="sp-identity-text">
+                    <div className="sp-name-row">
+                      <h2>{displayName}</h2>
+                      <span className="sp-role-pill">{roleLabel}</span>
+                    </div>
 
-                <span className="theme-option-name">
-                  {item.name}
-                </span>
+                    <p className="sp-email">{profile?.email || user.email}</p>
 
-                {theme === item.id && (
-                  <span className="theme-check">
-                    ✓
-                  </span>
-                )}
+                    <div className="sp-meta-row">
+                      {isStudent && (
+                        <span className="sp-meta-item">
+                          <span
+                            className="material-symbols-outlined"
+                            aria-hidden="true"
+                          >
+                            badge
+                          </span>
+                          <span className="sp-mono">
+                            ID: {studentId || 'Not assigned'}
+                          </span>
+                        </span>
+                      )}
 
-              </button>
-            ))}
+                      <span className="sp-meta-item">
+                        <span
+                          className="material-symbols-outlined"
+                          aria-hidden="true"
+                        >
+                          school
+                        </span>
+                        <span>
+                          {profile?.department_name || 'Not assigned'}
+                        </span>
+                      </span>
 
-          </div>
+                      {institutionName && (
+                        <span className="sp-meta-item">
+                          <span
+                            className="material-symbols-outlined"
+                            aria-hidden="true"
+                          >
+                            apartment
+                          </span>
+                          <span>{institutionName}</span>
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </section>
 
-        </section>
+              {/* Main 2-Column Asymmetric Grid (7 / 5 cols, matching Stitch) */}
+              <div className="sp-stitch-grid">
+                {/* Left Column: Personal Details + Security & Session */}
+                <div className="sp-left-col">
+                  {/* Personal Details Card */}
+                  <section aria-label="Personal Details" className="sp-card">
+                    <div className="sp-card-header">
+                      <div>
+                        <h3>Personal Details</h3>
+                        <p>Your university directory and contact information.</p>
+                      </div>
 
+                      {isEditing && (
+                        <span className="sp-editing-badge">Editing</span>
+                      )}
+                    </div>
 
-        {/* NOTIFICATIONS */}
+                    <form className="sp-card-body" onSubmit={handleSaveProfile}>
+                      <div className="sp-form-grid">
+                        {/* Full Name (only editable field supported by backend) */}
+                        <div className="sr-field">
+                          <label htmlFor="profile-fullname">Full Name</label>
+                          <input
+                            ref={nameInputRef}
+                            id="profile-fullname"
+                            type="text"
+                            value={isEditing ? draftName : profile?.name || ''}
+                            onChange={(event) => {
+                              setActionError('')
+                              setDraftName(event.target.value)
+                            }}
+                            readOnly={!isEditing}
+                            required
+                            className={
+                              isEditing
+                                ? 'sp-editable-input--editing'
+                                : 'sp-readonly-input'
+                            }
+                          />
+                        </div>
 
-        <section className="profile-section">
+                        {/* Email Address */}
+                        <div className="sr-field">
+                          <label htmlFor="profile-email">Email Address</label>
+                          <input
+                            id="profile-email"
+                            type="email"
+                            value={profile?.email || ''}
+                            readOnly
+                            className="sp-readonly-input"
+                          />
+                        </div>
 
-          <div className="profile-section-heading">
-            <div>
-              <h2>Notifications</h2>
+                        {/* Student ID */}
+                        {isStudent && (
+                          <div className="sr-field">
+                            <label htmlFor="profile-student-id">
+                              Student ID
+                            </label>
+                            <input
+                              id="profile-student-id"
+                              type="text"
+                              value={studentId || 'Not assigned'}
+                              readOnly
+                              className="sp-readonly-input sp-mono"
+                            />
+                          </div>
+                        )}
 
-              <p>
-                Notification controls will be available here.
-              </p>
-            </div>
-          </div>
+                        {/* Department */}
+                        <div className="sr-field">
+                          <label htmlFor="profile-department">Department</label>
+                          <input
+                            id="profile-department"
+                            type="text"
+                            value={profile?.department_name || 'Not assigned'}
+                            readOnly
+                            className="sp-readonly-input"
+                          />
+                        </div>
 
-          <div className="settings-placeholder">
-            <span>🔔</span>
+                        {/* Institution */}
+                        <div className="sr-field">
+                          <label htmlFor="profile-institution">
+                            Institution
+                          </label>
+                          <input
+                            id="profile-institution"
+                            type="text"
+                            value={institutionName || 'Not assigned'}
+                            readOnly
+                            className="sp-readonly-input"
+                          />
+                        </div>
 
-            <div>
-              <strong>
-                Notification preferences
-              </strong>
+                        {/* Account Role */}
+                        <div className="sr-field">
+                          <label htmlFor="profile-account-role">
+                            Account Role
+                          </label>
+                          <input
+                            id="profile-account-role"
+                            type="text"
+                            value={roleLabel}
+                            readOnly
+                            className="sp-readonly-input"
+                          />
+                        </div>
 
-              <p>
-                Service requests, bookings, maintenance
-                and campus updates.
-              </p>
-            </div>
+                        {/* Member Since */}
+                        {profile?.created_at && (
+                          <div className="sr-field sp-field-full">
+                            <label htmlFor="profile-joined">Member Since</label>
+                            <input
+                              id="profile-joined"
+                              type="text"
+                              value={formatDate(profile.created_at)}
+                              readOnly
+                              className="sp-readonly-input"
+                            />
+                          </div>
+                        )}
+                      </div>
 
-            <span className="coming-soon">
-              Coming soon
-            </span>
-          </div>
+                      {isEditing && (
+                        <>
+                          <span className="sr-field-hint">
+                            Only your full name can be edited here. Contact your
+                            administrator to update university directory fields.
+                          </span>
 
-        </section>
+                          <div className="sp-edit-actions">
+                            <button
+                              type="button"
+                              className="sr-btn sr-btn--secondary"
+                              onClick={handleCancelEdit}
+                              disabled={saving}
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              className="sr-btn sr-btn--primary"
+                              disabled={saving}
+                            >
+                              {saving ? 'Saving...' : 'Save Changes'}
+                            </button>
+                          </div>
+                        </>
+                      )}
 
+                      {successMessage && (
+                        <div
+                          className="sr-alert sr-alert--success sr-alert--dismissible"
+                          role="status"
+                        >
+                          <div className="sr-alert-content">
+                            <span
+                              className="material-symbols-outlined"
+                              aria-hidden="true"
+                            >
+                              check_circle
+                            </span>
+                            <span>{successMessage}</span>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="Dismiss success message"
+                            className="sr-alert-close"
+                            onClick={() => setSuccessMessage('')}
+                          >
+                            <span
+                              className="material-symbols-outlined"
+                              aria-hidden="true"
+                            >
+                              close
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </form>
+                  </section>
 
-        {/* SECURITY */}
+                  {/* Security & Session Card (matching Stitch left column) */}
+                  <section
+                    aria-label="Security and Session"
+                    className="sp-card"
+                  >
+                    <div className="sp-card-header">
+                      <div>
+                        <h3>Security &amp; Session</h3>
+                        <p>Manage your password and active session.</p>
+                      </div>
+                    </div>
 
-        <section className="profile-section">
+                    <div className="sp-card-body">
+                      <div className="sp-session-row">
+                        <div className="sp-session-text">
+                          <strong>Password</strong>
+                          <p>
+                            Update your password via email reset. In-app
+                            password change is not enabled yet.
+                          </p>
+                        </div>
 
-          <div className="profile-section-heading">
-            <div>
-              <h2>Security</h2>
+                        <Link
+                          to="/forgot-password"
+                          className="sr-btn sr-btn--secondary mt-modal-link"
+                        >
+                          Reset Password
+                        </Link>
+                      </div>
 
-              <p>
-                Manage your account security.
-              </p>
-            </div>
-          </div>
+                      <div className="sp-session-row">
+                        <div className="sp-session-text">
+                          <strong>Session</strong>
+                          <p>Sign out of your UniCamFlow session.</p>
+                        </div>
 
-          <div className="settings-placeholder">
-            <span>🔐</span>
+                        <button
+                          type="button"
+                          className="sr-btn sp-btn-soft"
+                          onClick={clearAuthAndRedirect}
+                        >
+                          <span
+                            className="material-symbols-outlined"
+                            aria-hidden="true"
+                          >
+                            logout
+                          </span>
+                          <span>Logout</span>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                </div>
 
-            <div>
-              <strong>
-                Password & sessions
-              </strong>
+                {/* Right Column: Account Settings / Appearance (5 cols, matching Stitch) */}
+                <section aria-label="Account Settings" className="sp-card">
+                  <div className="sp-card-header">
+                    <div>
+                      <h3>Account Settings</h3>
+                      <p>
+                        Customize how UniCamFlow looks across the application.
+                      </p>
+                    </div>
+                  </div>
 
-              <p>
-                Change password and manage active sessions.
-              </p>
-            </div>
+                  <div className="sp-card-body">
+                    <div className="sp-appearance-head">
+                      <div>
+                        <h4>Appearance</h4>
+                        <p>
+                          Choose how UniCamFlow looks across the application.
+                        </p>
+                      </div>
 
-            <span className="coming-soon">
-              Coming soon
-            </span>
-          </div>
+                      <span className="sp-active-theme-pill">
+                        Active: {activeThemeObj.name}
+                      </span>
+                    </div>
 
-        </section>
+                    <div className="sp-theme-grid">
+                      {THEMES.map((item) => {
+                        const isActive = theme === item.id
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            aria-pressed={isActive}
+                            className={`sp-theme-card${
+                              isActive ? ' sp-theme-card--active' : ''
+                            }${item.wide ? ' sp-theme-card--wide' : ''}`}
+                            onClick={() => setTheme(item.id)}
+                          >
+                            <div
+                              className="sp-theme-preview"
+                              style={{ backgroundColor: item.bg }}
+                              aria-hidden="true"
+                            >
+                              <div className="sp-theme-preview-top">
+                                <span
+                                  className="sp-theme-preview-bar"
+                                  style={{ backgroundColor: item.accent }}
+                                />
+                                <span
+                                  className="sp-theme-preview-dot"
+                                  style={{ backgroundColor: item.ink }}
+                                />
+                              </div>
+                              <div
+                                className="sp-theme-preview-surface"
+                                style={{ backgroundColor: item.surface }}
+                              >
+                                <span
+                                  className="sp-theme-preview-mini-dot"
+                                  style={{ backgroundColor: item.accent }}
+                                />
+                                <span
+                                  className="sp-theme-preview-line"
+                                  style={{ backgroundColor: item.ink }}
+                                />
+                              </div>
+                            </div>
 
-      </main>
+                            <div className="sp-theme-card-footer">
+                              <span className="sp-theme-card-label">
+                                <span
+                                  className="material-symbols-outlined"
+                                  aria-hidden="true"
+                                >
+                                  {item.icon}
+                                </span>
+                                <span>{item.name}</span>
+                              </span>
 
+                              {isActive && (
+                                <span
+                                  className="material-symbols-outlined sp-theme-check"
+                                  aria-hidden="true"
+                                >
+                                  check_circle
+                                </span>
+                              )}
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </section>
+              </div>
+            </>
+          )}
+        </main>
+      </div>
     </div>
   )
 }

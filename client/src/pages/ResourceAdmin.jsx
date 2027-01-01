@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import '../App.css'
@@ -28,6 +29,8 @@ function ResourceAdmin() {
     room_number: '',
     location: '',
     capacity: '',
+    description: '',
+    availability_status: 'available',
     is_bookable: true
   }
 
@@ -49,11 +52,16 @@ function ResourceAdmin() {
       return
     }
 
-    const parsedUser = JSON.parse(storedUser)
-    setUser(parsedUser)
+    try {
+      const parsedUser = JSON.parse(storedUser)
+      setUser(parsedUser)
 
-    if (parsedUser.role !== 'admin') {
-      navigate('/dashboard')
+      if (parsedUser.role !== 'admin') {
+        navigate('/dashboard')
+      }
+    } catch (err) {
+      console.error(err)
+      navigate('/login')
     }
   }, [navigate])
 
@@ -74,9 +82,7 @@ function ResourceAdmin() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(
-          data.message || 'Failed to load resources'
-        )
+        throw new Error(data.message || 'Failed to load resources')
       }
 
       setResources(data.resources || [])
@@ -101,11 +107,14 @@ function ResourceAdmin() {
 
       const data = await response.json()
 
-      if (response.ok) {
-        setBlocks(data.blocks || [])
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to load blocks')
       }
+
+      setBlocks(data.blocks || [])
     } catch (err) {
       console.error(err)
+      setError(err.message || 'Unable to load blocks')
     }
   }
 
@@ -130,44 +139,27 @@ function ResourceAdmin() {
 
       const matchesSearch =
         !searchText ||
-        resource.name?.toLowerCase().includes(searchText) ||
-        resource.resource_type
-          ?.toLowerCase()
-          .includes(searchText) ||
-        resource.room_number
-          ?.toLowerCase()
-          .includes(searchText) ||
-        resource.location
-          ?.toLowerCase()
-          .includes(searchText)
+        resource.resource_name?.toLowerCase().includes(searchText) ||
+        resource.resource_type?.toLowerCase().includes(searchText) ||
+        resource.room_number?.toLowerCase().includes(searchText) ||
+        resource.location?.toLowerCase().includes(searchText) ||
+        resource.block_name?.toLowerCase().includes(searchText)
 
       const matchesStatus =
         statusFilter === 'all' ||
-        (statusFilter === 'active' &&
-          resource.is_active) ||
-        (statusFilter === 'inactive' &&
-          !resource.is_active)
+        resource.availability_status === statusFilter
 
       const matchesType =
         typeFilter === 'all' ||
         resource.resource_type === typeFilter
 
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesType
-      )
+      return matchesSearch && matchesStatus && matchesType
     })
-  }, [
-    resources,
-    search,
-    statusFilter,
-    typeFilter
-  ])
+  }, [resources, search, statusFilter, typeFilter])
 
   const openAddForm = () => {
     setEditingResource(null)
-    setFormData(emptyForm)
+    setFormData({ ...emptyForm })
     setError('')
     setShowForm(true)
   }
@@ -176,13 +168,15 @@ function ResourceAdmin() {
     setEditingResource(resource)
 
     setFormData({
-      name: resource.name || '',
+      name: resource.resource_name || '',
       resource_type: resource.resource_type || '',
-      block_id: resource.block_id || '',
-      floor: resource.floor ?? '',
+      block_id: resource.block_id ?? '',
+      floor: resource.floor_number ?? '',
       room_number: resource.room_number || '',
       location: resource.location || '',
       capacity: resource.capacity ?? '',
+      description: resource.description || '',
+      availability_status: resource.availability_status || 'available',
       is_bookable: Boolean(resource.is_bookable)
     })
 
@@ -195,20 +189,16 @@ function ResourceAdmin() {
 
     setShowForm(false)
     setEditingResource(null)
-    setFormData(emptyForm)
+    setFormData({ ...emptyForm })
     setError('')
   }
 
   const handleChange = (event) => {
-    const { name, value, type, checked } =
-      event.target
+    const { name, value, type, checked } = event.target
 
     setFormData((current) => ({
       ...current,
-      [name]:
-        type === 'checkbox'
-          ? checked
-          : value
+      [name]: type === 'checkbox' ? checked : value
     }))
   }
 
@@ -225,42 +215,41 @@ function ResourceAdmin() {
       return
     }
 
+    if (
+      formData.availability_status &&
+      !['available', 'unavailable', 'maintenance'].includes(
+        formData.availability_status
+      )
+    ) {
+      setError('Invalid resource status.')
+      return
+    }
+
     try {
       setSaving(true)
       setError('')
 
       const payload = {
-        name: formData.name.trim(),
-        resource_type:
-          formData.resource_type.trim(),
-        block_id:
-          formData.block_id || null,
-        floor:
-          formData.floor === ''
-            ? null
-            : Number(formData.floor),
-        room_number:
-          formData.room_number.trim() || null,
-        location:
-          formData.location.trim() || null,
+        resource_name: formData.name.trim(),
+        resource_type: formData.resource_type.trim(),
+        block_id: formData.block_id || null,
+        floor_number:
+          formData.floor === '' ? null : Number(formData.floor),
+        room_number: formData.room_number.trim() || null,
+        location: formData.location.trim() || null,
         capacity:
-          formData.capacity === ''
-            ? null
-            : Number(formData.capacity),
-        is_bookable:
-          Boolean(formData.is_bookable)
+          formData.capacity === '' ? null : Number(formData.capacity),
+        description: formData.description.trim() || null,
+        availability_status: formData.availability_status,
+        is_bookable: Boolean(formData.is_bookable)
       }
 
       const url = editingResource
-        ? `http://localhost:5000/api/admin/resources/${editingResource.id}`
+        ? `http://localhost:5000/api/admin/resources/${editingResource.resource_id}`
         : 'http://localhost:5000/api/admin/resources'
 
-      const method = editingResource
-        ? 'PUT'
-        : 'POST'
-
       const response = await fetch(url, {
-        method,
+        method: editingResource ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${getToken()}`
@@ -273,11 +262,7 @@ function ResourceAdmin() {
       if (!response.ok) {
         throw new Error(
           data.message ||
-            `Failed to ${
-              editingResource
-                ? 'update'
-                : 'create'
-            } resource`
+            `Failed to ${editingResource ? 'update' : 'create'} resource`
         )
       }
 
@@ -285,31 +270,33 @@ function ResourceAdmin() {
       closeForm()
     } catch (err) {
       console.error(err)
-      setError(
-        err.message ||
-          'Unable to save resource.'
-      )
+      setError(err.message || 'Unable to save resource.')
     } finally {
       setSaving(false)
     }
   }
 
-  const toggleResourceStatus = async (
-    resource
-  ) => {
-    const action = resource.is_active
-      ? 'deactivate'
-      : 'activate'
+  const updateResourceStatus = async (resource, nextStatus) => {
+    if (
+      !['available', 'unavailable', 'maintenance'].includes(nextStatus)
+    ) {
+      setError('Invalid resource status.')
+      return
+    }
+
+    if (resource.availability_status === nextStatus) return
 
     const confirmed = window.confirm(
-      `Are you sure you want to ${action} "${resource.name}"?`
+      `Change "${resource.resource_name}" status to ${nextStatus}?`
     )
 
     if (!confirmed) return
 
     try {
+      setError('')
+
       const response = await fetch(
-        `http://localhost:5000/api/admin/resources/${resource.id}/status`,
+        `http://localhost:5000/api/admin/resources/${resource.resource_id}/status`,
         {
           method: 'PATCH',
           headers: {
@@ -317,8 +304,7 @@ function ResourceAdmin() {
             Authorization: `Bearer ${getToken()}`
           },
           body: JSON.stringify({
-            is_active:
-              !resource.is_active
+            availability_status: nextStatus
           })
         }
       )
@@ -326,38 +312,38 @@ function ResourceAdmin() {
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(
-          data.message ||
-            `Failed to ${action} resource`
-        )
+        throw new Error(data.message || 'Failed to update resource status')
       }
 
       await fetchResources()
     } catch (err) {
       console.error(err)
-      setError(
-        err.message ||
-          'Unable to update resource status.'
-      )
+      setError(err.message || 'Unable to update resource status.')
     }
   }
 
   const handleLogout = () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user')
-
     sessionStorage.removeItem('token')
     sessionStorage.removeItem('user')
-
     navigate('/login')
+  }
+
+  const getStatusLabel = (status) => {
+    const labels = {
+      available: 'Available',
+      unavailable: 'Unavailable',
+      maintenance: 'Maintenance'
+    }
+
+    return labels[status] || 'Unknown'
   }
 
   if (!user) {
     return (
       <div className="dashboard-page">
-        <div className="admin-loading">
-          Loading...
-        </div>
+        <div className="admin-loading">Loading...</div>
       </div>
     )
   }
@@ -370,14 +356,9 @@ function ResourceAdmin() {
         </div>
 
         <div className="dashboard-nav-right">
-          <span className="user-name">
-            {user.name}
-          </span>
+          <span className="user-name">{user.name}</span>
 
-          <button
-            className="logout-btn"
-            onClick={handleLogout}
-          >
+          <button className="logout-btn" onClick={handleLogout}>
             Logout
           </button>
         </div>
@@ -386,33 +367,21 @@ function ResourceAdmin() {
       <main className="dashboard-content">
         <section className="welcome-section">
           <div>
-            <p className="dashboard-eyebrow">
-              ADMINISTRATION
-            </p>
+            <p className="dashboard-eyebrow">ADMINISTRATION</p>
 
-            <h1>
-              Resource Management
-            </h1>
+            <h1>Resource Management</h1>
 
-            <p>
-              Manage campus spaces and facilities
-              from one place.
-            </p>
+            <p>Manage campus spaces and facilities from one place.</p>
 
             <button
               className="back-dashboard-btn"
-              onClick={() =>
-                navigate('/dashboard')
-              }
+              onClick={() => navigate('/dashboard')}
             >
               ← Back to Dashboard
             </button>
           </div>
 
-          <button
-            className="primary-btn"
-            onClick={openAddForm}
-          >
+          <button className="primary-btn" onClick={openAddForm}>
             + Add Resource
           </button>
         </section>
@@ -420,44 +389,31 @@ function ResourceAdmin() {
         <section className="admin-resource-summary">
           <div className="summary-card">
             <span>Total Resources</span>
-            <strong>
-              {resources.length}
-            </strong>
+            <strong>{resources.length}</strong>
           </div>
 
           <div className="summary-card">
-            <span>Active</span>
+            <span>Available</span>
             <strong>
-              {
-                resources.filter(
-                  (resource) =>
-                    resource.is_active
-                ).length
-              }
+              {resources.filter(
+                (resource) => resource.availability_status === 'available'
+              ).length}
             </strong>
           </div>
 
           <div className="summary-card">
             <span>Bookable</span>
             <strong>
-              {
-                resources.filter(
-                  (resource) =>
-                    resource.is_bookable
-                ).length
-              }
+              {resources.filter((resource) => resource.is_bookable).length}
             </strong>
           </div>
 
           <div className="summary-card">
-            <span>Inactive</span>
+            <span>Maintenance</span>
             <strong>
-              {
-                resources.filter(
-                  (resource) =>
-                    !resource.is_active
-                ).length
-              }
+              {resources.filter(
+                (resource) => resource.availability_status === 'maintenance'
+              ).length}
             </strong>
           </div>
         </section>
@@ -466,10 +422,7 @@ function ResourceAdmin() {
           <div className="admin-resource-toolbar">
             <div>
               <h2>Campus Resources</h2>
-              <p>
-                Add, edit and manage spaces and
-                facilities.
-              </p>
+              <p>Add, edit and manage spaces and facilities.</p>
             </div>
 
             <div className="admin-resource-filters">
@@ -477,28 +430,17 @@ function ResourceAdmin() {
                 type="text"
                 placeholder="Search resources..."
                 value={search}
-                onChange={(event) =>
-                  setSearch(event.target.value)
-                }
+                onChange={(event) => setSearch(event.target.value)}
               />
 
               <select
                 value={typeFilter}
-                onChange={(event) =>
-                  setTypeFilter(
-                    event.target.value
-                  )
-                }
+                onChange={(event) => setTypeFilter(event.target.value)}
               >
-                <option value="all">
-                  All Types
-                </option>
+                <option value="all">All Types</option>
 
                 {resourceTypes.map((type) => (
-                  <option
-                    key={type}
-                    value={type}
-                  >
+                  <option key={type} value={type}>
                     {type}
                   </option>
                 ))}
@@ -506,61 +448,32 @@ function ResourceAdmin() {
 
               <select
                 value={statusFilter}
-                onChange={(event) =>
-                  setStatusFilter(
-                    event.target.value
-                  )
-                }
+                onChange={(event) => setStatusFilter(event.target.value)}
               >
-                <option value="all">
-                  All Status
-                </option>
-
-                <option value="active">
-                  Active
-                </option>
-
-                <option value="inactive">
-                  Inactive
-                </option>
+                <option value="all">All Status</option>
+                <option value="available">Available</option>
+                <option value="unavailable">Unavailable</option>
+                <option value="maintenance">Maintenance</option>
               </select>
             </div>
           </div>
 
           {error && !showForm && (
-            <div className="admin-resource-error">
-              {error}
-            </div>
+            <div className="admin-resource-error">{error}</div>
           )}
 
           {loading ? (
             <div className="admin-resource-empty">
-              <div className="empty-icon">
-                ⏳
-              </div>
-              <h3>
-                Loading resources...
-              </h3>
+              <div className="empty-icon">⏳</div>
+              <h3>Loading resources...</h3>
             </div>
           ) : filteredResources.length === 0 ? (
             <div className="admin-resource-empty">
-              <div className="empty-icon">
-                🏢
-              </div>
+              <div className="empty-icon">🏢</div>
+              <h3>No resources found</h3>
+              <p>Try changing your filters or add a new resource.</p>
 
-              <h3>
-                No resources found
-              </h3>
-
-              <p>
-                Try changing your filters or
-                add a new resource.
-              </p>
-
-              <button
-                className="primary-btn"
-                onClick={openAddForm}
-              >
+              <button className="primary-btn" onClick={openAddForm}>
                 + Add Resource
               </button>
             </div>
@@ -580,113 +493,91 @@ function ResourceAdmin() {
                 </thead>
 
                 <tbody>
-                  {filteredResources.map(
-                    (resource) => (
-                      <tr key={resource.id}>
-                        <td>
-                          <div className="resource-table-name">
-                            <strong>
-                              {resource.name}
-                            </strong>
+                  {filteredResources.map((resource) => (
+                    <tr key={resource.resource_id}>
+                      <td>
+                        <div className="resource-table-name">
+                          <strong>{resource.resource_name}</strong>
 
-                            {resource.room_number && (
+                          {resource.room_number && (
+                            <span>Room {resource.room_number}</span>
+                          )}
+
+                          {resource.floor_number !== null &&
+                            resource.floor_number !== undefined && (
                               <span>
-                                Room{' '}
-                                {
-                                  resource.room_number
-                                }
+                                {resource.floor_number === 0
+                                  ? 'Ground Floor'
+                                  : `Floor ${resource.floor_number}`}
                               </span>
                             )}
-                          </div>
-                        </td>
+                        </div>
+                      </td>
 
-                        <td>
-                          {resource.resource_type}
-                        </td>
+                      <td>{resource.resource_type}</td>
 
-                        <td>
-                          <div className="resource-location">
-                            {resource.block_name && (
-                              <span>
-                                {
-                                  resource.block_name
-                                }
-                              </span>
-                            )}
+                      <td>
+                        <div className="resource-location">
+                          {resource.block_name && (
+                            <span>{resource.block_name}</span>
+                          )}
 
-                            {resource.location && (
-                              <small>
-                                {
-                                  resource.location
-                                }
-                              </small>
-                            )}
-                          </div>
-                        </td>
+                          {resource.location && (
+                            <small>{resource.location}</small>
+                          )}
+                        </div>
+                      </td>
 
-                        <td>
-                          {resource.capacity ||
-                            '—'}
-                        </td>
+                      <td>{resource.capacity ?? '—'}</td>
 
-                        <td>
-                          <span
-                            className={
-                              resource.is_bookable
-                                ? 'resource-badge badge-bookable'
-                                : 'resource-badge badge-not-bookable'
+                      <td>
+                        <span
+                          className={
+                            resource.is_bookable
+                              ? 'resource-badge badge-bookable'
+                              : 'resource-badge badge-not-bookable'
+                          }
+                        >
+                          {resource.is_bookable ? 'Bookable' : 'Not bookable'}
+                        </span>
+                      </td>
+
+                      <td>
+                        <span
+                          className={`resource-badge ${
+                            resource.availability_status === 'available'
+                              ? 'badge-active'
+                              : 'badge-inactive'
+                          }`}
+                        >
+                          {getStatusLabel(resource.availability_status)}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="resource-actions">
+                          <button
+                            className="resource-action-btn"
+                            onClick={() => openEditForm(resource)}
+                          >
+                            Edit
+                          </button>
+
+                          <select
+                            aria-label={`Change status for ${resource.resource_name}`}
+                            value={resource.availability_status}
+                            onChange={(event) =>
+                              updateResourceStatus(resource, event.target.value)
                             }
                           >
-                            {resource.is_bookable
-                              ? 'Bookable'
-                              : 'Not bookable'}
-                          </span>
-                        </td>
-
-                        <td>
-                          <span
-                            className={
-                              resource.is_active
-                                ? 'resource-badge badge-active'
-                                : 'resource-badge badge-inactive'
-                            }
-                          >
-                            {resource.is_active
-                              ? 'Active'
-                              : 'Inactive'}
-                          </span>
-                        </td>
-
-                        <td>
-                          <div className="resource-actions">
-                            <button
-                              className="resource-action-btn"
-                              onClick={() =>
-                                openEditForm(
-                                  resource
-                                )
-                              }
-                            >
-                              Edit
-                            </button>
-
-                            <button
-                              className="resource-action-btn"
-                              onClick={() =>
-                                toggleResourceStatus(
-                                  resource
-                                )
-                              }
-                            >
-                              {resource.is_active
-                                ? 'Deactivate'
-                                : 'Activate'}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  )}
+                            <option value="available">Available</option>
+                            <option value="unavailable">Unavailable</option>
+                            <option value="maintenance">Maintenance</option>
+                          </select>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -699,20 +590,11 @@ function ResourceAdmin() {
           <div className="admin-resource-modal">
             <div className="admin-resource-modal-header">
               <div>
-                <p className="dashboard-eyebrow">
-                  RESOURCE MANAGEMENT
-                </p>
+                <p className="dashboard-eyebrow">RESOURCE MANAGEMENT</p>
 
-                <h2>
-                  {editingResource
-                    ? 'Edit Resource'
-                    : 'Add Resource'}
-                </h2>
+                <h2>{editingResource ? 'Edit Resource' : 'Add Resource'}</h2>
 
-                <p>
-                  Add the physical space or
-                  facility details.
-                </p>
+                <p>Add the physical space or facility details.</p>
               </div>
 
               <button
@@ -725,103 +607,78 @@ function ResourceAdmin() {
             </div>
 
             {error && (
-              <div className="admin-resource-error">
-                {error}
-              </div>
+              <div className="admin-resource-error">{error}</div>
             )}
 
-            <form
-              className="admin-resource-form"
-              onSubmit={handleSubmit}
-            >
+            <form className="admin-resource-form" onSubmit={handleSubmit}>
               <div className="admin-form-grid">
                 <div className="form-group">
-                  <label>
-                    Resource Name *
-                  </label>
-
+                  <label>Resource Name *</label>
                   <input
                     name="name"
                     value={formData.name}
                     onChange={handleChange}
                     placeholder="e.g. Room 14"
+                    required
                   />
                 </div>
 
                 <div className="form-group">
-                  <label>
-                    Resource Type *
-                  </label>
-
+                  <label>Resource Type *</label>
                   <input
                     name="resource_type"
-                    value={
-                      formData.resource_type
-                    }
+                    value={formData.resource_type}
                     onChange={handleChange}
                     placeholder="e.g. Classroom"
+                    required
                   />
                 </div>
 
                 <div className="form-group">
-                  <label>
-                    Block
-                  </label>
+                  <label>Block</label>
 
                   <select
                     name="block_id"
                     value={formData.block_id}
                     onChange={handleChange}
                   >
-                    <option value="">
-                      No Block / Separate Location
-                    </option>
+                    <option value="">No Block / Separate Location</option>
 
                     {blocks.map((block) => (
                       <option
-                        key={block.id}
-                        value={block.id}
+                        key={block.block_id}
+                        value={block.block_id}
                       >
-                        {block.name}
+                        {block.block_name}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div className="form-group">
-                  <label>
-                    Floor
-                  </label>
-
+                  <label>Floor (0 = Ground Floor)</label>
                   <input
                     type="number"
+                    min="0"
                     name="floor"
                     value={formData.floor}
                     onChange={handleChange}
-                    placeholder="e.g. 1"
+                    placeholder="e.g. 0"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label>
-                    Room / Space Number
-                  </label>
-
+                  <label>Room / Space Number</label>
                   <input
                     name="room_number"
-                    value={
-                      formData.room_number
-                    }
+                    value={formData.room_number}
                     onChange={handleChange}
                     placeholder="e.g. 14 or Lab-1"
                   />
                 </div>
 
                 <div className="form-group">
-                  <label>
-                    Capacity
-                  </label>
-
+                  <label>Capacity</label>
                   <input
                     type="number"
                     min="0"
@@ -833,16 +690,36 @@ function ResourceAdmin() {
                 </div>
 
                 <div className="form-group admin-form-full">
-                  <label>
-                    Location
-                  </label>
-
+                  <label>Location</label>
                   <input
                     name="location"
                     value={formData.location}
                     onChange={handleChange}
-                    placeholder="e.g. B Block, Floor 1"
+                    placeholder="e.g. Near the library"
                   />
+                </div>
+
+                <div className="form-group admin-form-full">
+                  <label>Description</label>
+                  <input
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                    placeholder="Optional resource details"
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label>Availability Status</label>
+                  <select
+                    name="availability_status"
+                    value={formData.availability_status}
+                    onChange={handleChange}
+                  >
+                    <option value="available">Available</option>
+                    <option value="unavailable">Unavailable</option>
+                    <option value="maintenance">Maintenance</option>
+                  </select>
                 </div>
               </div>
 
@@ -850,15 +727,11 @@ function ResourceAdmin() {
                 <input
                   type="checkbox"
                   name="is_bookable"
-                  checked={
-                    formData.is_bookable
-                  }
+                  checked={formData.is_bookable}
                   onChange={handleChange}
                 />
 
-                <span>
-                  This resource can be booked
-                </span>
+                <span>This resource can be booked</span>
               </label>
 
               <div className="admin-resource-form-actions">

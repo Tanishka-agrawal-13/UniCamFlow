@@ -1,0 +1,5248 @@
+﻿
+
+========== client\src\pages\Dashboard.jsx ==========
+
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import '../App.css'
+import AdminDashboard from './AdminDashboard'
+
+function Dashboard() {
+  const navigate = useNavigate()
+
+  const [user, setUser] = useState(null)
+  const [unreadCount, setUnreadCount] = useState(0)
+
+  const [theme, setTheme] = useState(
+    localStorage.getItem('unicamflow-theme') || 'light'
+  )
+
+  useEffect(() => {
+    const storedUser =
+      localStorage.getItem('user') ||
+      sessionStorage.getItem('user')
+
+    const token =
+      localStorage.getItem('token') ||
+      sessionStorage.getItem('token')
+
+    if (!token || !storedUser) {
+      navigate('/login')
+      return
+    }
+
+    const parsedUser = JSON.parse(storedUser)
+
+console.log('DASHBOARD USER:', parsedUser)
+console.log('DASHBOARD ROLE:', parsedUser.role)
+
+setUser(parsedUser)
+  }, [navigate])
+
+useEffect(() => {
+  document.documentElement.setAttribute(
+    'data-theme',
+    theme
+  )
+
+  localStorage.setItem(
+    'unicamflow-theme',
+    theme
+  )
+}, [theme])
+
+
+useEffect(() => {
+  const token =
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('token')
+
+  const fetchUnreadCount = async () => {
+    try {
+      const response = await fetch(
+        'http://localhost:5000/api/notifications/unread-count',
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch unread count')
+      }
+
+      const data = await response.json()
+      setUnreadCount(Number(data.unread_count) || 0)
+    } catch (error) {
+      console.error('Unread count error:', error)
+    }
+  }
+
+  fetchUnreadCount()
+}, [])
+
+
+  const handleThemeToggle = () => {
+    setTheme((currentTheme) =>
+      currentTheme === 'light' ? 'dark' : 'light'
+    )
+  }
+
+  const handleLogout = () => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+
+    sessionStorage.removeItem('token')
+    sessionStorage.removeItem('user')
+
+    navigate('/login')
+  }
+
+  if (!user) {
+    return <div>Loading...</div>
+  }
+
+  if (user.role === 'admin') {
+  return (
+    <AdminDashboard
+      user={user}
+      onLogout={handleLogout}
+    />
+  )
+}
+
+  return (
+    <div className="dashboard-page">
+
+      <nav className="dashboard-navbar">
+
+        <div className="logo">
+          UniCam<span>Flow</span>
+        </div>
+
+        <div className="dashboard-nav-right">
+
+          <button
+            className="theme-toggle"
+            onClick={handleThemeToggle}
+            aria-label="Toggle theme"
+          >
+           {theme === 'light'
+             ? 'ðŸŒ™'
+             : theme === 'dark'
+               ? 'â˜€ï¸'
+               : 'ðŸŽ¨'
+           }
+          </button>
+
+          <span className="user-name">
+            {user.name}
+          </span>
+
+          <button
+            className="logout-btn"
+            onClick={handleLogout}
+          >
+            Logout
+          </button>
+
+        </div>
+
+      </nav>
+
+      <main className="dashboard-content">
+
+        <section className="welcome-section">
+
+          <div>
+            <p className="dashboard-eyebrow">
+              STUDENT DASHBOARD
+            </p>
+
+            <h1>
+              Welcome, {user.name} ðŸ‘‹
+            </h1>
+
+            <p>
+              Manage your campus services from one place.
+            </p>
+          </div>
+
+        </section>
+
+        <section className="profile-card">
+
+          <div className="profile-avatar">
+            {user.name.charAt(0).toUpperCase()}
+          </div>
+
+          <div className="profile-info">
+
+            <h2>{user.name}</h2>
+
+            <p>
+              <strong>Student ID:</strong>{' '}
+              {user.student_id || 'Not assigned'}
+            </p>
+
+            <p>
+              <strong>Email:</strong>{' '}
+              {user.email}
+            </p>
+
+            <p>
+              <strong>Role:</strong>{' '}
+              {user.role}
+            </p>
+
+          </div>
+
+          <button
+             className="profile-btn"
+             onClick={() => navigate('/profile-settings')}
+          >
+            View Profile
+          </button>
+        </section>
+
+        <section className="dashboard-cards">
+
+          <div className="dashboard-card">
+            <div className="card-icon">ðŸŽ«</div>
+
+            <h3>Service Requests</h3>
+
+            <p>
+              Submit and track your campus service requests.
+            </p>
+
+            <button onClick={() => navigate('/service-requests')}>
+              View Requests â†’
+            </button> 
+          </div>
+
+          <div className="dashboard-card">
+            <div className="card-icon">ðŸ“…</div>
+
+            <h3>Resource Booking</h3>
+
+            <p>
+              Check availability and book campus resources.
+            </p>
+
+            <button onClick={() => navigate('/resource-booking')}>
+              Book a Resource â†’
+            </button>
+          </div>
+
+          <div className="dashboard-card">
+            <div className="card-icon">ðŸ› ï¸</div>
+
+            <h3>Maintenance</h3>
+
+            <p>
+              Report problems with rooms or campus facilities.
+            </p>
+        
+            <button onClick={() => navigate('/maintenance')}>
+             Report Issue â†’
+            </button>
+          </div>
+
+          <div className="dashboard-card">
+            <div className="card-icon">ðŸ””</div>
+
+            <h3>
+             Notifications
+              {unreadCount > 0 && (
+                <span className="notification-count-badge">
+                 {unreadCount}
+                </span>
+              )}
+            </h3>
+
+            <p>
+              Stay updated about your requests and bookings.
+            </p>
+
+            <button onClick={() => navigate('/notifications')}>
+             View Notifications â†’
+            </button>
+          </div>
+
+        </section>
+
+      </main>
+
+    </div>
+  )
+}
+
+export default Dashboard
+
+
+========== client\src\pages\AdminDashboard.jsx ==========
+
+
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import '../App.css'
+import '../AdminPanel.css'
+
+const API = 'http://localhost:5000/api'
+
+function AdminDashboard({ user, onLogout }) {
+  const navigate = useNavigate()
+
+  const [theme, setTheme] = useState(
+    localStorage.getItem('unicamflow-theme') || 'light'
+  )
+
+  const [profile, setProfile] = useState(user || {})
+
+  const [stats, setStats] = useState({
+    total_students: 0,
+    total_staff: 0,
+    pending_service_requests: 0,
+    pending_maintenance_tickets: 0,
+    total_resources: 0
+  })
+
+  const [loading, setLoading] = useState(true)
+  const [, setProfileLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  const token =
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('token')
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    localStorage.setItem('unicamflow-theme', theme)
+  }, [theme])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const fetchDashboardData = async () => {
+      try {
+        const response = await fetch(
+          `${API}/admin/dashboard/stats`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Failed to load dashboard')
+        }
+
+        if (!cancelled) {
+          setStats(data.stats || {})
+        }
+      } catch (err) {
+        if (!cancelled) setError(err.message)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+
+    const fetchProfile = async () => {
+      try {
+        const response = await fetch(
+          `${API}/profile`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Unable to load profile')
+        }
+
+        if (!cancelled && data.profile) {
+          setProfile((prev) => ({
+            ...prev,
+            ...data.profile
+          }))
+        }
+      } catch (err) {
+        console.error('Admin profile error:', err)
+      } finally {
+        if (!cancelled) setProfileLoading(false)
+      }
+    }
+
+    fetchDashboardData()
+    fetchProfile()
+
+    return () => {
+      cancelled = true
+    }
+  }, [token])
+
+  const cards = [
+    {
+      title: 'Student Management',
+      value: stats.total_students,
+      description: 'Add, edit and manage student accounts.',
+      action: 'Manage Students',
+      path: '/admin/students',
+      icon: 'ðŸŽ“'
+    },
+    {
+      title: 'Faculty & Staff',
+      value: stats.total_staff,
+      description: 'Manage faculty and staff accounts.',
+      action: 'Manage Faculty',
+      path: '/admin/faculty',
+      icon: 'ðŸ‘©â€ðŸ«'
+    },
+    {
+      title: 'Service Requests',
+      value: stats.pending_service_requests,
+      description: 'Review and process student requests.',
+      action: 'Manage Requests',
+      path: '/admin/service-requests',
+      icon: 'ðŸ“©'
+    },
+    {
+      title: 'Maintenance',
+      value: stats.pending_maintenance_tickets,
+      description: 'Manage campus maintenance tickets.',
+      action: 'Manage Maintenance',
+      path: '/admin/maintenance',
+      icon: 'ðŸ› ï¸'
+    },
+    {
+      title: 'Resource Management',
+      value: stats.total_resources,
+      description: 'Manage rooms and campus facilities.',
+      action: 'Manage Resources',
+      path: '/admin/resources',
+      icon: 'ðŸ¢'
+    }
+  ]
+
+  const profileImage = profile.profile_image
+    ? `${API.replace('/api', '')}/uploads/profile/${profile.profile_image}`
+    : null
+
+  const initials = (profile.name || user?.name || 'Admin')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
+
+  return (
+    <div className="dashboard-page">
+      <nav className="dashboard-navbar">
+        <div className="logo">
+          UniCam<span>Flow</span>
+        </div>
+
+        <div className="dashboard-nav-right">
+          <button
+            className="theme-toggle"
+            onClick={() =>
+              setTheme(theme === 'light' ? 'dark' : 'light')
+            }
+            aria-label="Toggle theme"
+            title="Change theme"
+          >
+            {theme === 'light' ? 'ðŸŒ™' : 'â˜€ï¸'}
+          </button>
+
+          <button
+            className="theme-toggle"
+            onClick={() => navigate('/notifications')}
+            aria-label="Notifications"
+            title="Notifications"
+          >
+            ðŸ””
+          </button>
+
+          <button
+            className="theme-toggle"
+            onClick={() => navigate('/profile-settings')}
+            aria-label="My Profile"
+            title="My Profile"
+          >
+            ðŸ‘¤
+          </button>
+
+          <span className="user-name">{profile.name || user?.name}</span>
+
+          <button className="logout-btn" onClick={onLogout}>
+            Logout
+          </button>
+        </div>
+      </nav>
+
+      <main className="dashboard-content admin-dashboard-content">
+
+        <section className="welcome-section">
+          <div>
+            <p className="dashboard-eyebrow">ADMINISTRATION PANEL</p>
+            <h1>Welcome, {profile.name || user?.name}</h1>
+            <p>
+              Manage your institution's campus operations from one place.
+            </p>
+          </div>
+        </section>
+
+        {/* ADMIN PROFILE CARD */}
+        <section
+          className="admin-profile-card"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '22px',
+            padding: '24px',
+            marginBottom: '28px',
+            background: 'var(--bg-card)',
+            border: '1px solid var(--border)',
+            borderRadius: 'var(--radius-lg)',
+            boxShadow: 'var(--shadow-sm)',
+            flexWrap: 'wrap'
+          }}
+        >
+          <div
+            style={{
+              width: '90px',
+              height: '90px',
+              minWidth: '90px',
+              borderRadius: '50%',
+              overflow: 'hidden',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'var(--bg-soft)',
+              color: 'var(--accent)',
+              fontSize: '28px',
+              fontWeight: '700'
+            }}
+          >
+            {profileImage ? (
+              <img
+                src={profileImage}
+                alt="Admin profile"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover'
+                }}
+              />
+            ) : (
+              initials
+            )}
+          </div>
+
+          <div style={{ flex: 1, minWidth: '200px' }}>
+            <p className="dashboard-eyebrow">ADMIN PROFILE</p>
+
+            <h2 style={{ margin: '5px 0 8px' }}>
+              {profile.name || user?.name || 'Administrator'}
+            </h2>
+
+            <p style={{ margin: '4px 0', color: 'var(--text-secondary)' }}>
+              {profile.email || user?.email || 'Email not available'}
+            </p>
+
+            <p style={{ margin: '4px 0', color: 'var(--text-secondary)' }}>
+              Role: {profile.role || user?.role || 'Admin'}
+            </p>
+
+            {(profile.institution_name || user?.institution_name) && (
+              <p style={{ margin: '4px 0', color: 'var(--text-secondary)' }}>
+                Institution: {profile.institution_name || user?.institution_name}
+              </p>
+            )}
+          </div>
+
+          <button
+            className="admin-primary-btn"
+            onClick={() => navigate('/profile-settings')}
+          >
+            Edit Profile
+          </button>
+        </section>
+
+        {/* DASHBOARD STATISTICS */}
+        <section className="admin-stats-grid">
+          <div className="admin-stat-card">
+            <span>Total Students</span>
+            <strong>{loading ? '...' : stats.total_students}</strong>
+          </div>
+
+          <div className="admin-stat-card">
+            <span>Faculty / Staff</span>
+            <strong>{loading ? '...' : stats.total_staff}</strong>
+          </div>
+
+          <div className="admin-stat-card">
+            <span>Pending Requests</span>
+            <strong>
+              {loading ? '...' : stats.pending_service_requests}
+            </strong>
+          </div>
+
+          <div className="admin-stat-card">
+            <span>Pending Maintenance</span>
+            <strong>
+              {loading ? '...' : stats.pending_maintenance_tickets}
+            </strong>
+          </div>
+
+          <div className="admin-stat-card">
+            <span>Total Resources</span>
+            <strong>{loading ? '...' : stats.total_resources}</strong>
+          </div>
+        </section>
+
+        {error && <p className="admin-error">{error}</p>}
+
+        {/* MANAGEMENT MODULES */}
+        <section>
+          <div className="admin-page-heading">
+            <div>
+              <p className="dashboard-eyebrow">CAMPUS OPERATIONS</p>
+              <h2>Management Modules</h2>
+              <p>Access and manage different areas of your institution.</p>
+            </div>
+          </div>
+
+          <div className="admin-module-grid">
+            {cards.map((card) => (
+              <article className="admin-module-card" key={card.title}>
+                <div className="admin-module-icon">{card.icon}</div>
+
+                <h3>{card.title}</h3>
+
+                <p className="admin-module-count">
+                  {loading ? 'Loading...' : `${card.value} records`}
+                </p>
+
+                <p>{card.description}</p>
+
+                <button onClick={() => navigate(card.path)}>
+                  {card.action} â†’
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+
+      </main>
+    </div>
+  )
+}
+
+export default AdminDashboard
+
+
+
+========== client\src\pages\ServiceRequests.jsx ==========
+
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import '../App.css'
+
+function ServiceRequests() {
+  const navigate = useNavigate()
+
+  const [user, setUser] = useState(null)
+  const [showForm, setShowForm] = useState(false)
+
+  const [departments, setDepartments] = useState([])
+  const [categories, setCategories] = useState([])
+
+  const [loadingDepartments, setLoadingDepartments] = useState(false)
+  const [loadingCategories, setLoadingCategories] = useState(false)
+
+  const [requests, setRequests] = useState([])
+  const [loadingRequests, setLoadingRequests] = useState(false)
+
+  const [formData, setFormData] = useState({
+    department: '',
+    category: '',
+    subject: '',
+    description: '',
+    priority: 'medium'
+  })
+
+  // --------------------------------------------------
+  // AUTHENTICATION
+  // --------------------------------------------------
+
+  useEffect(() => {
+    const storedUser =
+      localStorage.getItem('user') ||
+      sessionStorage.getItem('user')
+
+    const token =
+      localStorage.getItem('token') ||
+      sessionStorage.getItem('token')
+
+    if (!token || !storedUser) {
+      navigate('/login')
+      return
+    }
+
+    try {
+      setUser(JSON.parse(storedUser))
+    } catch (error) {
+      console.error('Failed to read user data:', error)
+      navigate('/login')
+    }
+  }, [navigate])
+
+  // --------------------------------------------------
+  // FETCH DEPARTMENTS
+  // --------------------------------------------------
+
+  useEffect(() => {
+    const fetchDepartments = async () => {
+      try {
+        setLoadingDepartments(true)
+
+        const token =
+          localStorage.getItem('token') ||
+          sessionStorage.getItem('token')
+
+        const response = await fetch(
+          'http://localhost:5000/api/service-requests/departments',
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          alert(data.message || 'Failed to load departments')
+          return
+        }
+
+        setDepartments(data.departments || [])
+      } catch (error) {
+        console.error(error)
+        alert('Unable to load departments')
+      } finally {
+        setLoadingDepartments(false)
+      }
+    }
+
+    fetchDepartments()
+  }, [])
+
+  // --------------------------------------------------
+  // FETCH MY REQUESTS
+  // --------------------------------------------------
+
+  const fetchMyRequests = async () => {
+    try {
+      setLoadingRequests(true)
+
+      const token =
+        localStorage.getItem('token') ||
+        sessionStorage.getItem('token')
+
+      const response = await fetch(
+        'http://localhost:5000/api/service-requests/my',
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        alert(data.message || 'Failed to load service requests')
+        return
+      }
+
+      setRequests(data.requests || [])
+    } catch (error) {
+      console.error(error)
+      alert('Unable to load service requests')
+    } finally {
+      setLoadingRequests(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchMyRequests()
+  }, [])
+
+  // --------------------------------------------------
+  // FORM CHANGE
+  // --------------------------------------------------
+
+  const handleChange = async (e) => {
+    const { name, value } = e.target
+
+    setFormData((current) => ({
+      ...current,
+      [name]: value
+    }))
+
+    // When department changes, load its categories
+    if (name === 'department') {
+      setFormData((current) => ({
+        ...current,
+        department: value,
+        category: ''
+      }))
+
+      setCategories([])
+
+      if (!value) {
+        return
+      }
+
+      try {
+        setLoadingCategories(true)
+
+        const token =
+          localStorage.getItem('token') ||
+          sessionStorage.getItem('token')
+
+        const response = await fetch(
+          `http://localhost:5000/api/service-requests/categories?department_id=${value}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`
+            }
+          }
+        )
+
+const data = await response.json()
+
+if (!response.ok) {
+  alert(data.message || 'Failed to load categories')
+  return
+}
+
+const categoryList = data.categories || []
+
+const sortedCategories = [
+  ...categoryList.filter(
+    (category) =>
+      category.category_name !== 'Other / Not Listed'
+  ),
+  ...categoryList.filter(
+    (category) =>
+      category.category_name === 'Other / Not Listed'
+  )
+]
+
+setCategories(sortedCategories)
+
+} catch (error) {
+
+  console.error(error)
+  alert('Unable to load service categories')
+
+} finally {
+
+  setLoadingCategories(false)
+
+   }  
+  }
+}
+
+  // --------------------------------------------------
+  // CANCEL / RESET FORM
+  // --------------------------------------------------
+
+  const handleCancel = () => {
+    setShowForm(false)
+
+    setFormData({
+      department: '',
+      category: '',
+      subject: '',
+      description: '',
+      priority: 'medium'
+    })
+
+    setCategories([])
+  }
+
+  // --------------------------------------------------
+  // SUBMIT REQUEST
+  // --------------------------------------------------
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+
+    try {
+      const token =
+        localStorage.getItem('token') ||
+        sessionStorage.getItem('token')
+
+      const response = await fetch(
+        'http://localhost:5000/api/service-requests',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            department_id: formData.department,
+            category_id: formData.category,
+            subject: formData.subject,
+            description: formData.description,
+            priority: formData.priority
+          })
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        alert(data.message || 'Failed to create request')
+        return
+      }
+
+      alert(
+        `Request submitted successfully!\nRequest ID: UCF-${data.request_id}`
+      )
+
+      // Refresh request list
+      await fetchMyRequests()
+
+      // Close and reset form
+      handleCancel()
+    } catch (error) {
+      console.error(error)
+
+      alert(
+        'Unable to connect to the server. Please try again.'
+      )
+    }
+  }
+
+  // --------------------------------------------------
+  // LOGOUT
+  // --------------------------------------------------
+
+  const handleLogout = () => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+
+    sessionStorage.removeItem('token')
+    sessionStorage.removeItem('user')
+
+    navigate('/login')
+  }
+
+  // --------------------------------------------------
+  // LOADING
+  // --------------------------------------------------
+
+  if (!user) {
+    return <div>Loading...</div>
+  }
+
+  // --------------------------------------------------
+  // UI
+  // --------------------------------------------------
+
+  return (
+    <div className="dashboard-page">
+
+      {/* NAVBAR */}
+
+      <nav className="dashboard-navbar">
+
+        <div className="logo">
+          UniCam<span>Flow</span>
+        </div>
+
+        <div className="dashboard-nav-right">
+
+          <span className="user-name">
+            {user.name}
+          </span>
+
+          <button
+            className="logout-btn"
+            onClick={handleLogout}
+          >
+            Logout
+          </button>
+
+        </div>
+
+      </nav>
+
+      <main className="dashboard-content">
+
+        {!showForm ? (
+
+          <>
+            {/* PAGE HEADER */}
+
+            <section className="welcome-section">
+
+              <div>
+
+                <p className="dashboard-eyebrow">
+                  CAMPUS SERVICES
+                </p>
+
+                <h1>
+                  Service Requests
+                </h1>
+
+                <p>
+                  Submit a request and track its progress from one place.
+                </p>
+
+                <button
+                  className="back-dashboard-btn"
+                  onClick={() => navigate('/dashboard')}
+                >
+                  â† Back to Dashboard
+                </button>
+
+              </div>
+
+              <button
+                className="primary-btn"
+                onClick={() => setShowForm(true)}
+              >
+                + New Request
+              </button>
+
+            </section>
+
+            {/* SUMMARY */}
+
+            <section className="request-summary">
+
+              <div className="summary-card">
+                <span>All Requests</span>
+                <strong>
+                  {requests.length}
+                </strong>
+              </div>
+
+              <div className="summary-card">
+                <span>Pending</span>
+                <strong>
+                  {
+                    requests.filter(
+                      (request) =>
+                        request.status === 'submitted' ||
+                        request.status === 'assigned'
+                    ).length
+                  }
+                </strong>
+              </div>
+
+              <div className="summary-card">
+                <span>In Progress</span>
+                <strong>
+                  {
+                    requests.filter(
+                      (request) =>
+                        request.status === 'in_progress'
+                    ).length
+                  }
+                </strong>
+              </div>
+
+              <div className="summary-card">
+                <span>Resolved</span>
+                <strong>
+                  {
+                    requests.filter(
+                      (request) =>
+                        request.status === 'resolved'
+                    ).length
+                  }
+                </strong>
+              </div>
+
+            </section>
+
+            {/* REQUEST LIST */}
+
+            <section className="requests-section">
+
+              <div className="section-header">
+
+                <div>
+
+                  <h2>
+                    My Requests
+                  </h2>
+
+                  <p>
+                    Requests submitted by you will appear here.
+                  </p>
+
+                </div>
+
+              </div>
+
+              {loadingRequests ? (
+
+                <div className="empty-requests">
+
+                  <div className="empty-icon">
+                    â³
+                  </div>
+
+                  <h3>
+                    Loading requests...
+                  </h3>
+
+                  <p>
+                    Please wait while we fetch your requests.
+                  </p>
+
+                </div>
+
+              ) : requests.length === 0 ? (
+
+                <div className="empty-requests">
+
+                  <div className="empty-icon">
+                    ðŸŽ«
+                  </div>
+
+                  <h3>
+                    No service requests yet
+                  </h3>
+
+                  <p>
+                    Need help with a campus service?
+                    Create your first request.
+                  </p>
+
+                  <button
+                    className="primary-btn"
+                    onClick={() => setShowForm(true)}
+                  >
+                    Create Request
+                  </button>
+
+                </div>
+
+              ) : (
+
+                <div className="requests-list">
+
+                  {requests.map((request) => (
+
+                    <div
+                      className="request-card"
+                      key={request.request_id}
+                    >
+
+                      <div className="request-card-top">
+
+                        <div>
+
+                          <span className="request-id">
+                            UCF-{request.request_id}
+                          </span>
+
+                          <h3>
+                            {request.subject}
+                          </h3>
+
+                        </div>
+
+                        <span
+                          className={`request-status status-${request.status}`}
+                        >
+                          {request.status
+                            .replace('_', ' ')
+                            .replace(/\b\w/g, (letter) =>
+                              letter.toUpperCase()
+                            )}
+                        </span>
+
+                      </div>
+
+                      <p className="request-description">
+                        {request.description}
+                      </p>
+
+                      <div className="request-meta">
+
+                        <span>
+                          ðŸ¢ {request.department_name}
+                        </span>
+
+                        <span>
+                          ðŸ“‚ {request.category_name}
+                        </span>
+
+                        <span>
+                          âš¡ {request.priority}
+                        </span>
+
+                        <span>
+                          ðŸ“…{' '}
+                          {new Date(
+                            request.created_at
+                          ).toLocaleDateString()}
+                        </span>
+
+                      </div>
+
+                    </div>
+
+                  ))}
+
+                </div>
+
+              )}
+
+            </section>
+          </>
+
+        ) : (
+
+          /* NEW REQUEST FORM */
+
+          <section className="request-form-section">
+
+            <div className="request-form-header">
+
+              <div>
+
+                <p className="dashboard-eyebrow">
+                  NEW SERVICE REQUEST
+                </p>
+
+                <h1>
+                  Create a Request
+                </h1>
+
+                <p>
+                  Tell us what you need help with.
+                </p>
+
+              </div>
+
+              <button
+                className="back-dashboard-btn"
+                onClick={handleCancel}
+              >
+                â† Back
+              </button>
+
+            </div>
+
+            <form
+              className="request-form"
+              onSubmit={handleSubmit}
+            >
+
+              {/* DEPARTMENT */}
+
+              <div className="form-group">
+
+                <label htmlFor="department">
+                  Department
+                </label>
+
+                <select
+                  id="department"
+                  name="department"
+                  value={formData.department}
+                  onChange={handleChange}
+                  required
+                >
+
+                  <option value="" disabled>
+                    {loadingDepartments
+                      ? 'Loading departments...'
+                      : 'Select Department'}
+                  </option>
+
+                  {departments.map((department) => (
+
+                    <option
+                      key={department.department_id}
+                      value={department.department_id}
+                    >
+                      {department.department_name}
+                    </option>
+
+                  ))}
+
+                </select>
+
+              </div>
+
+              {/* CATEGORY */}
+
+              <div className="form-group">
+
+                <label htmlFor="category">
+                  Service Category
+                </label>
+
+                <select
+                  id="category"
+                  name="category"
+                  value={formData.category}
+                  onChange={handleChange}
+                  required
+                  disabled={
+                    !formData.department ||
+                    loadingCategories
+                  }
+                >
+
+                  <option value="" disabled>
+                    {loadingCategories
+                      ? 'Loading categories...'
+                      : !formData.department
+                        ? 'Select Department First'
+                        : 'Select Service Category'}
+                  </option>
+
+                  {categories.map((category) => (
+
+                    <option
+                      key={category.category_id}
+                      value={category.category_id}
+                    >
+                      {category.category_name}
+                    </option>
+
+                  ))}
+
+                </select>
+
+              </div>
+
+              {/* SUBJECT */}
+
+              <div className="form-group">
+
+                <label htmlFor="subject">
+                  Subject
+                </label>
+
+                <input
+                  id="subject"
+                  name="subject"
+                  type="text"
+                  placeholder="Briefly describe your request"
+                  value={formData.subject}
+                  onChange={handleChange}
+                  maxLength="200"
+                  required
+                />
+
+              </div>
+
+              {/* DESCRIPTION */}
+
+              <div className="form-group">
+
+                <label htmlFor="description">
+                  Description
+                </label>
+
+                <textarea
+                  id="description"
+                  name="description"
+                  rows="6"
+                  placeholder="Explain your request in detail..."
+                  value={formData.description}
+                  onChange={handleChange}
+                  required
+                />
+
+              </div>
+
+              {/* PRIORITY */}
+
+              <div className="form-group">
+
+                <label htmlFor="priority">
+                  Priority
+                </label>
+
+                <select
+                  id="priority"
+                  name="priority"
+                  value={formData.priority}
+                  onChange={handleChange}
+                >
+
+                  <option value="low">
+                    Low
+                  </option>
+
+                  <option value="medium">
+                    Medium
+                  </option>
+
+                  <option value="high">
+                    High
+                  </option>
+
+                  <option value="urgent">
+                    Urgent
+                  </option>
+
+                </select>
+
+              </div>
+
+              {/* ACTIONS */}
+
+              <div className="request-form-actions">
+
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={handleCancel}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="primary-btn"
+                >
+                  Submit Request
+                </button>
+
+              </div>
+
+            </form>
+
+          </section>
+
+        )}
+
+      </main>
+
+    </div>
+  )
+}
+
+export default ServiceRequests
+
+
+========== client\src\pages\Maintenance.jsx ==========
+
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import '../App.css'
+
+function Maintenance() {
+  const navigate = useNavigate()
+
+  const [resources, setResources] = useState([])
+  const [tickets, setTickets] = useState([])
+  const [loading, setLoading] = useState(true)
+
+  const [showForm, setShowForm] = useState(false)
+
+  const [formData, setFormData] = useState({
+   resource_id: '',
+   location_description: '',
+   issue_category: '',
+   description: '',
+   priority: 'medium'
+  })
+
+  const [submitting, setSubmitting] = useState(false)
+  const [message, setMessage] = useState('')
+
+  const token =
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('token')
+
+  // Fetch resources + user's tickets
+  useEffect(() => {
+    if (!token) {
+      navigate('/login')
+      return
+    }
+
+    const fetchMaintenanceData = async () => {
+      try {
+        const headers = {
+          Authorization: `Bearer ${token}`
+        }
+
+        const [resourcesResponse, ticketsResponse] =
+          await Promise.all([
+            fetch(
+              'http://localhost:5000/api/maintenance/resources',
+              { headers }
+            ),
+            fetch(
+              'http://localhost:5000/api/maintenance/my',
+              { headers }
+            )
+          ])
+
+        const resourcesData =
+          await resourcesResponse.json()
+
+        const ticketsData =
+          await ticketsResponse.json()
+
+        setResources(resourcesData.resources || [])
+        setTickets(ticketsData.tickets || [])
+
+      } catch (error) {
+        console.error(
+          'Failed to load maintenance data:',
+          error
+        )
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchMaintenanceData()
+  }, [navigate, token])
+
+
+  const handleChange = (event) => {
+    const { name, value } = event.target
+
+    setFormData((previous) => ({
+      ...previous,
+      [name]: value
+    }))
+  }
+
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+
+    if (
+      !formData.issue_category ||
+      !formData.description.trim()
+    ) {
+      setMessage(
+        'Please select an issue category and describe the problem.'
+      )
+      return
+    }
+
+    try {
+      setSubmitting(true)
+      setMessage('')
+
+      const response = await fetch(
+        'http://localhost:5000/api/maintenance',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+body: JSON.stringify({
+  resource_id:
+    formData.resource_id &&
+    formData.resource_id !== 'other'
+      ? formData.resource_id
+      : null,
+
+  location_description:
+    formData.resource_id === 'other'
+      ? formData.location_description
+      : null,
+
+  issue_category:
+    formData.issue_category,
+
+  description:
+    formData.description,
+
+  priority:
+    formData.priority
+})
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        setMessage(
+          data.message ||
+          'Failed to submit maintenance request.'
+        )
+        return
+      }
+
+      setMessage(
+        `Issue reported successfully. Ticket #${data.ticket_id}`
+      )
+
+      setFormData({
+        resource_id: '',
+        location_description: '',
+        issue_category: '',
+        description: '',
+        priority: 'medium'
+      })
+
+      setShowForm(false)
+
+      // Refresh ticket list
+      const ticketsResponse = await fetch(
+        'http://localhost:5000/api/maintenance/my',
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      )
+
+      const ticketsData =
+        await ticketsResponse.json()
+
+      setTickets(ticketsData.tickets || [])
+
+    } catch (error) {
+      console.error(
+        'Submit maintenance request error:',
+        error
+      )
+
+      setMessage(
+        'Something went wrong. Please try again.'
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+
+  const getStatusClass = (status) => {
+    return `maintenance-status status-${status}`
+  }
+
+
+  if (loading) {
+    return (
+      <div className="maintenance-page">
+        <div className="maintenance-loading">
+          Loading maintenance...
+        </div>
+      </div>
+    )
+  }
+
+
+  return (
+    <div className="maintenance-page">
+
+      {/* Navbar */}
+      <nav className="dashboard-navbar">
+
+        <div
+          className="logo"
+          onClick={() => navigate('/dashboard')}
+          style={{ cursor: 'pointer' }}
+        >
+          UniCam<span>Flow</span>
+        </div>
+
+        <div className="dashboard-nav-right">
+
+          <button
+            className="back-btn"
+            onClick={() => navigate('/dashboard')}
+          >
+            â† Dashboard
+          </button>
+
+        </div>
+
+      </nav>
+
+
+      <main className="maintenance-content">
+
+        {/* Header */}
+        <section className="maintenance-header">
+
+          <div>
+            <p className="maintenance-eyebrow">
+              CAMPUS MAINTENANCE
+            </p>
+
+            <h1>Maintenance & Issues</h1>
+
+            <p>
+              Report problems with campus rooms,
+              facilities, or equipment and track
+              their progress.
+            </p>
+          </div>
+
+          <button
+            className="maintenance-primary-btn"
+            onClick={() => {
+              setShowForm(true)
+              setMessage('')
+            }}
+          >
+            + Report an Issue
+          </button>
+
+        </section>
+
+
+        {/* Message */}
+        {message && (
+          <div className="maintenance-message">
+            {message}
+          </div>
+        )}
+
+
+        {/* Report form */}
+        {showForm && (
+          <section className="maintenance-form-card">
+
+            <div className="maintenance-form-header">
+
+              <div>
+                <p className="maintenance-eyebrow">
+                  NEW REQUEST
+                </p>
+
+                <h2>Report a Campus Issue</h2>
+              </div>
+
+              <button
+                className="maintenance-close-btn"
+                onClick={() => setShowForm(false)}
+              >
+                Ã—
+              </button>
+
+            </div>
+
+
+            <form onSubmit={handleSubmit}>
+
+              <div className="maintenance-form-grid">
+
+                {/* Resource */}
+                <div className="maintenance-field">
+
+                  <label>
+                    Resource / Facility
+                  </label>
+
+                  <select
+                    name="resource_id"
+                    value={formData.resource_id}
+                    onChange={handleChange}
+                  >
+                   <option value="">
+                    Select a resource
+                   </option>
+
+                   {resources.map((resource) => (
+                    <option
+                      key={resource.resource_id}
+                      value={resource.resource_id}
+                    >
+                     {resource.resource_name}
+                     {resource.room_number
+                       ? ` â€” Room ${resource.room_number}`
+                       : ''}
+                      </option>
+                    ))}
+
+                   <option value="other">
+                     Other / Not Listed
+                   </option>
+
+                  </select>
+
+                </div>
+
+{formData.resource_id === 'other' && (
+  <div className="maintenance-field">
+    <label>
+      Specific Location *
+    </label>
+
+    <input
+      type="text"
+      name="location_description"
+      value={formData.location_description}
+      onChange={handleChange}
+      placeholder="e.g. Girls Washroom â€” B Block â€” Ground Floor"
+      required
+    />
+
+    <small>
+      Enter the exact location so the maintenance team can find it.
+    </small>
+  </div>
+)}
+
+                {/* Category */}
+                <div className="maintenance-field">
+
+                  <label>
+                    Issue Category *
+                  </label>
+
+                  <select
+                    name="issue_category"
+                    value={formData.issue_category}
+                    onChange={handleChange}
+                    required
+                  >
+
+                    <option value="">
+                      Select issue type
+                    </option>
+
+                    <option value="Electrical">
+                      Electrical
+                    </option>
+
+                    <option value="Furniture">
+                      Furniture
+                    </option>
+
+                    <option value="Cleanliness">
+                      Cleanliness
+                    </option>
+
+                    <option value="Air Conditioning">
+                      Air Conditioning
+                    </option>
+
+                    <option value="Plumbing">
+                      Plumbing
+                    </option>
+
+                    <option value="Internet / Network">
+                      Internet / Network
+                    </option>
+
+                    <option value="Equipment">
+                      Equipment
+                    </option>
+
+                    <option value="Safety">
+                      Safety
+                    </option>
+
+                    <option value="Other">
+                      Other
+                    </option>
+
+                  </select>
+
+                </div>
+
+
+                {/* Priority */}
+                <div className="maintenance-field">
+
+                  <label>
+                    Priority
+                  </label>
+
+                  <select
+                    name="priority"
+                    value={formData.priority}
+                    onChange={handleChange}
+                  >
+
+                    <option value="low">
+                      Low
+                    </option>
+
+                    <option value="medium">
+                      Medium
+                    </option>
+
+                    <option value="high">
+                      High
+                    </option>
+
+                    <option value="urgent">
+                      Urgent
+                    </option>
+
+                  </select>
+
+                </div>
+
+              </div>
+
+
+              {/* Description */}
+              <div className="maintenance-field">
+
+                <label>
+                  Describe the problem *
+                </label>
+
+                <textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  placeholder="Explain what is wrong, where it is happening, and any useful details..."
+                  rows="5"
+                  required
+                />
+
+              </div>
+
+
+              {/* Actions */}
+              <div className="maintenance-form-actions">
+
+                <button
+                  type="button"
+                  className="maintenance-secondary-btn"
+                  onClick={() => setShowForm(false)}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="maintenance-primary-btn"
+                  disabled={submitting}
+                >
+                  {submitting
+                    ? 'Submitting...'
+                    : 'Submit Issue'}
+                </button>
+
+              </div>
+
+            </form>
+
+          </section>
+        )}
+
+
+        {/* Tickets */}
+        <section className="maintenance-tickets-section">
+
+          <div className="maintenance-section-heading">
+
+            <div>
+              <p className="maintenance-eyebrow">
+                YOUR REQUESTS
+              </p>
+
+              <h2>My Maintenance Requests</h2>
+            </div>
+
+            <span className="maintenance-ticket-count">
+              {tickets.length}
+            </span>
+
+          </div>
+
+
+          {tickets.length === 0 ? (
+
+            <div className="maintenance-empty">
+
+              <div className="maintenance-empty-icon">
+                ðŸ› ï¸
+              </div>
+
+              <h3>No maintenance requests yet</h3>
+
+              <p>
+                If you notice a problem on campus,
+                report it here and track its progress.
+              </p>
+
+              <button
+                className="maintenance-primary-btn"
+                onClick={() => setShowForm(true)}
+              >
+                Report an Issue
+              </button>
+
+            </div>
+
+          ) : (
+
+            <div className="maintenance-ticket-list">
+
+              {tickets.map((ticket) => (
+
+                <article
+                  className="maintenance-ticket-card"
+                  key={ticket.ticket_id}
+                >
+
+                  <div className="maintenance-ticket-top">
+
+                    <div>
+
+                      <span className="maintenance-ticket-id">
+                        Ticket #{ticket.ticket_id}
+                      </span>
+
+                      <h3>
+                        {ticket.issue_category}
+                      </h3>
+
+                    </div>
+
+                    <span
+                      className={getStatusClass(
+                        ticket.status
+                      )}
+                    >
+                      {ticket.status
+                        .replace('_', ' ')}
+                    </span>
+
+                  </div>
+
+
+                  <p className="maintenance-ticket-description">
+                    {ticket.description}
+                  </p>
+
+
+                  <div className="maintenance-ticket-meta">
+
+                    <span>
+                      ðŸ“{' '}
+                      {ticket.location_description ||
+                        ticket.resource_name ||
+                        'General campus issue'}
+                    </span>
+
+                    <span>
+                      âš¡{' '}
+                      {ticket.priority}
+                    </span>
+
+                    <span>
+                      ðŸ“…{' '}
+                      {new Date(
+                        ticket.created_at
+                      ).toLocaleDateString(
+                        'en-IN'
+                      )}
+                    </span>
+
+                  </div>
+
+
+                  <button
+                    className="maintenance-view-btn"
+                    onClick={() =>
+                      navigate(
+                        `/maintenance/${ticket.ticket_id}`
+                      )
+                    }
+                  >
+                    View Details â†’
+                  </button>
+
+                </article>
+
+              ))}
+
+            </div>
+
+          )}
+
+        </section>
+
+      </main>
+
+    </div>
+  )
+}
+
+export default Maintenance
+
+
+========== client\src\pages\AdminServiceRequests.jsx ==========
+
+
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import '../App.css'
+import '../AdminPanel.css'
+
+const API = 'http://localhost:5000/api'
+
+function AdminServiceRequests() {
+  const navigate = useNavigate()
+  const token =
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('token')
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  }
+
+  const [requests, setRequests] = useState([])
+  const [selected, setSelected] = useState(null)
+  const [updates, setUpdates] = useState([])
+  const [status, setStatus] = useState('')
+  const [priority, setPriority] = useState('')
+  const [remarks, setRemarks] = useState('')
+  const [filter, setFilter] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  const fetchRequests = async () => {
+    try {
+      setLoading(true)
+      const url = filter
+        ? `${API}/admin/service-requests?status=${filter}`
+        : `${API}/admin/service-requests`
+
+      const response = await fetch(url, { headers })
+      const data = await response.json()
+
+      if (!response.ok) throw new Error(data.message)
+
+      setRequests(data.requests || [])
+      setError('')
+    } catch (err) {
+      setError(err.message || 'Unable to load requests')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchRequests()
+  }, [filter])
+
+  const openRequest = async (id) => {
+    setError('')
+    setMessage('')
+
+    try {
+      const response = await fetch(
+        `${API}/admin/service-requests/${id}`,
+        { headers }
+      )
+      const data = await response.json()
+
+      if (!response.ok) throw new Error(data.message)
+
+      setSelected(data.request)
+      setUpdates(data.updates || [])
+      setStatus(data.request.status)
+      setPriority(data.request.priority)
+      setRemarks('')
+    } catch (err) {
+      setError(err.message || 'Unable to load request details')
+    }
+  }
+
+  const saveUpdate = async (e) => {
+    e.preventDefault()
+    if (!selected) return
+
+    setSaving(true)
+    setError('')
+    setMessage('')
+
+    try {
+      const response = await fetch(
+        `${API}/admin/service-requests/${selected.request_id}`,
+        {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ status, priority, remarks })
+        }
+      )
+
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message)
+
+      setMessage(data.message)
+      setRemarks('')
+      await fetchRequests()
+      await openRequest(selected.request_id)
+    } catch (err) {
+      setError(err.message || 'Unable to update request')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="admin-page">
+      <nav className="admin-page-navbar">
+        <button className="admin-back-btn" onClick={() => navigate('/dashboard')}>
+          â† Dashboard
+        </button>
+        <h2>Service Request Management</h2>
+        <span />
+      </nav>
+
+      <main className="admin-page-content">
+        <div className="admin-page-heading">
+          <div>
+            <p className="dashboard-eyebrow">ADMINISTRATION</p>
+            <h1>Service Requests</h1>
+            <p>Review student requests and update their progress.</p>
+          </div>
+        </div>
+
+        {message && <p className="admin-success">{message}</p>}
+        {error && <p className="admin-error">{error}</p>}
+
+        <div className="admin-toolbar">
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="">All Requests</option>
+            <option value="submitted">Submitted</option>
+            <option value="assigned">Assigned</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <span>{requests.length} request(s)</span>
+        </div>
+
+        <div className="admin-management-layout">
+          <div className="admin-table-wrapper">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Request</th>
+                  <th>Student</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan="5">Loading requests...</td></tr>
+                ) : requests.length === 0 ? (
+                  <tr><td colSpan="5">No requests found.</td></tr>
+                ) : requests.map((request) => (
+                  <tr key={request.request_id}>
+                    <td>
+                      <strong>#{request.request_id} â€” {request.subject}</strong>
+                      <small className="admin-table-subtext">
+                        {request.department_name} / {request.category_name}
+                      </small>
+                    </td>
+                    <td>{request.student_name}</td>
+                    <td>{request.priority}</td>
+                    <td>
+                      <span className="admin-status">{request.status.replace('_', ' ')}</span>
+                    </td>
+                    <td>
+                      <button
+                        className="admin-small-btn"
+                        onClick={() => openRequest(request.request_id)}
+                      >
+                        Review
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {selected && (
+            <section className="admin-detail-card">
+              <div className="admin-detail-heading">
+                <h2>Request #{selected.request_id}</h2>
+                <button
+                  className="admin-close-btn"
+                  onClick={() => setSelected(null)}
+                >
+                  âœ•
+                </button>
+              </div>
+
+              <h3>{selected.subject}</h3>
+              <p>{selected.description}</p>
+
+              <div className="admin-detail-meta">
+                <p><strong>Student:</strong> {selected.student_name}</p>
+                <p><strong>Email:</strong> {selected.student_email}</p>
+                <p><strong>Student ID:</strong> {selected.enrollment_id || 'â€”'}</p>
+                <p><strong>Department:</strong> {selected.department_name}</p>
+                <p><strong>Category:</strong> {selected.category_name}</p>
+                <p><strong>Submitted:</strong> {new Date(selected.created_at).toLocaleString()}</p>
+              </div>
+
+              <form onSubmit={saveUpdate} className="admin-update-form">
+                <label>
+                  Status
+                  <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                    <option value="submitted">Submitted</option>
+                    <option value="assigned">Assigned</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </label>
+
+                <label>
+                  Priority
+                  <select value={priority} onChange={(e) => setPriority(e.target.value)}>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </label>
+
+                <label>
+                  Remarks / Update
+                  <textarea
+                    value={remarks}
+                    onChange={(e) => setRemarks(e.target.value)}
+                    placeholder="Add an update for the request history..."
+                    rows="3"
+                  />
+                </label>
+
+                <button className="admin-primary-btn" disabled={saving}>
+                  {saving ? 'Saving...' : 'Save Update'}
+                </button>
+              </form>
+
+              <div className="admin-history">
+                <h3>Request History</h3>
+                {updates.length === 0 ? (
+                  <p>No updates recorded yet.</p>
+                ) : updates.map((update) => (
+                  <div className="admin-history-item" key={update.update_id}>
+                    <strong>{update.status.replace('_', ' ')}</strong>
+                    <small>
+                      {update.updated_by} Â· {new Date(update.created_at).toLocaleString()}
+                    </small>
+                    {update.remarks && <p>{update.remarks}</p>}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}
+
+export default AdminServiceRequests
+
+
+
+========== client\src\pages\AdminMaintenance.jsx ==========
+
+
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import '../App.css'
+import '../AdminPanel.css'
+
+const API = 'http://localhost:5000/api'
+
+function AdminMaintenance() {
+  const navigate = useNavigate()
+  const token =
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('token')
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  }
+
+  const [tickets, setTickets] = useState([])
+  const [staff, setStaff] = useState([])
+  const [selected, setSelected] = useState(null)
+  const [filter, setFilter] = useState('')
+  const [status, setStatus] = useState('')
+  const [priority, setPriority] = useState('')
+  const [assignedTo, setAssignedTo] = useState('')
+  const [resolutionNotes, setResolutionNotes] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  const fetchTickets = async () => {
+    try {
+      setLoading(true)
+      const url = filter
+        ? `${API}/admin/maintenance?status=${filter}`
+        : `${API}/admin/maintenance`
+
+      const response = await fetch(url, { headers })
+      const data = await response.json()
+
+      if (!response.ok) throw new Error(data.message)
+
+      setTickets(data.tickets || [])
+      setError('')
+    } catch (err) {
+      setError(err.message || 'Unable to load maintenance tickets')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchStaff = async () => {
+    try {
+      const response = await fetch(
+        `${API}/admin/maintenance/staff`,
+        { headers }
+      )
+      const data = await response.json()
+
+      if (!response.ok) throw new Error(data.message)
+      setStaff(data.staff || [])
+    } catch (err) {
+      console.error('Staff fetch error:', err)
+    }
+  }
+
+  useEffect(() => {
+    fetchTickets()
+  }, [filter])
+
+  useEffect(() => {
+    fetchStaff()
+  }, [])
+
+  const openTicket = (ticket) => {
+    setSelected(ticket)
+    setStatus(ticket.status)
+    setPriority(ticket.priority)
+    setAssignedTo(ticket.assigned_to || '')
+    setResolutionNotes(ticket.resolution_notes || '')
+    setMessage('')
+    setError('')
+  }
+
+  const saveUpdate = async (e) => {
+    e.preventDefault()
+    if (!selected) return
+
+    setSaving(true)
+    setError('')
+    setMessage('')
+
+    try {
+      const response = await fetch(
+        `${API}/admin/maintenance/${selected.ticket_id}`,
+        {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({
+            status,
+            priority,
+            assigned_to: assignedTo || null,
+            resolution_notes: resolutionNotes
+          })
+        }
+      )
+
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message)
+
+      setMessage(data.message)
+      await fetchTickets()
+
+      const refreshed = tickets.find(
+        (ticket) => ticket.ticket_id === selected.ticket_id
+      )
+
+      if (refreshed) {
+        setSelected({
+          ...refreshed,
+          status,
+          priority,
+          assigned_to: assignedTo || null,
+          resolution_notes: resolutionNotes
+        })
+      }
+    } catch (err) {
+      setError(err.message || 'Unable to update maintenance ticket')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="admin-page">
+      <nav className="admin-page-navbar">
+        <button className="admin-back-btn" onClick={() => navigate('/dashboard')}>
+          â† Dashboard
+        </button>
+        <h2>Maintenance Management</h2>
+        <span />
+      </nav>
+
+      <main className="admin-page-content">
+        <div className="admin-page-heading">
+          <div>
+            <p className="dashboard-eyebrow">ADMINISTRATION</p>
+            <h1>Maintenance Tickets</h1>
+            <p>Track, assign and resolve campus maintenance issues.</p>
+          </div>
+        </div>
+
+        {message && <p className="admin-success">{message}</p>}
+        {error && <p className="admin-error">{error}</p>}
+
+        <div className="admin-toolbar">
+          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="">All Tickets</option>
+            <option value="reported">Reported</option>
+            <option value="assigned">Assigned</option>
+            <option value="in_progress">In Progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <span>{tickets.length} ticket(s)</span>
+        </div>
+
+        <div className="admin-management-layout">
+          <div className="admin-table-wrapper">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Reported By</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan="5">Loading tickets...</td></tr>
+                ) : tickets.length === 0 ? (
+                  <tr><td colSpan="5">No maintenance tickets found.</td></tr>
+                ) : tickets.map((ticket) => (
+                  <tr key={ticket.ticket_id}>
+                    <td>
+                      <strong>#{ticket.ticket_id} â€” {ticket.issue_category}</strong>
+                      <small className="admin-table-subtext">
+                        {ticket.resource_name || ticket.location_description || 'Location not specified'}
+                      </small>
+                    </td>
+                    <td>{ticket.student_name}</td>
+                    <td>{ticket.priority}</td>
+                    <td>
+                      <span className="admin-status">
+                        {ticket.status.replace('_', ' ')}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        className="admin-small-btn"
+                        onClick={() => openTicket(ticket)}
+                      >
+                        Manage
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {selected && (
+            <section className="admin-detail-card">
+              <div className="admin-detail-heading">
+                <h2>Ticket #{selected.ticket_id}</h2>
+                <button
+                  className="admin-close-btn"
+                  onClick={() => setSelected(null)}
+                >
+                  âœ•
+                </button>
+              </div>
+
+              <h3>{selected.issue_category}</h3>
+              <p>{selected.description}</p>
+
+              <div className="admin-detail-meta">
+                <p><strong>Reported by:</strong> {selected.student_name}</p>
+                <p><strong>Email:</strong> {selected.student_email}</p>
+                <p><strong>Resource:</strong> {selected.resource_name || 'Not linked'}</p>
+                <p><strong>Location:</strong> {selected.location_description || selected.resource_name || 'Not specified'}</p>
+                <p><strong>Reported:</strong> {new Date(selected.created_at).toLocaleString()}</p>
+              </div>
+
+              <form onSubmit={saveUpdate} className="admin-update-form">
+                <label>
+                  Status
+                  <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                    <option value="reported">Reported</option>
+                    <option value="assigned">Assigned</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="resolved">Resolved</option>
+                    <option value="rejected">Rejected</option>
+                  </select>
+                </label>
+
+                <label>
+                  Priority
+                  <select value={priority} onChange={(e) => setPriority(e.target.value)}>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium</option>
+                    <option value="high">High</option>
+                    <option value="urgent">Urgent</option>
+                  </select>
+                </label>
+
+                <label>
+                  Assign To
+                  <select
+                    value={assignedTo}
+                    onChange={(e) => setAssignedTo(e.target.value)}
+                  >
+                    <option value="">Unassigned</option>
+                    {staff.map((member) => (
+                      <option key={member.user_id} value={member.user_id}>
+                        {member.name} ({member.role})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label>
+                  Resolution Notes
+                  <textarea
+                    rows="4"
+                    value={resolutionNotes}
+                    onChange={(e) => setResolutionNotes(e.target.value)}
+                    placeholder="Write work details or resolution notes..."
+                  />
+                </label>
+
+                <button className="admin-primary-btn" disabled={saving}>
+                  {saving ? 'Saving...' : 'Save Maintenance Update'}
+                </button>
+              </form>
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}
+
+export default AdminMaintenance
+
+
+
+========== client\src\pages\FacultyManagement.jsx ==========
+
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import '../App.css'
+import '../AdminPanel.css'
+
+const API = 'http://localhost:5000/api'
+
+function FacultyManagement() {
+  const navigate = useNavigate()
+
+  const token =
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('token')
+
+  const [faculty, setFaculty] = useState([])
+  const [departments, setDepartments] = useState([])
+  const [search, setSearch] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [editingId, setEditingId] = useState(null)
+  const [showForm, setShowForm] = useState(false)
+
+  const emptyForm = {
+    name: '',
+    email: '',
+    department_id: '',
+    password: ''
+  }
+
+  const [form, setForm] = useState(emptyForm)
+
+  const headers = useMemo(() => ({
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  }), [token])
+
+  const fetchFaculty = useCallback(async () => {
+    try {
+      setLoading(true)
+
+      const response = await fetch(
+        `${API}/admin/faculty?search=${encodeURIComponent(search)}`,
+        { headers }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to load faculty')
+      }
+
+      setFaculty(data.faculty || [])
+      setError('')
+    } catch (err) {
+      setError(err.message || 'Unable to load faculty and staff')
+    } finally {
+      setLoading(false)
+    }
+  }, [search, headers])
+
+  const fetchDepartments = useCallback(async () => {
+    try {
+      const response = await fetch(
+        `${API}/service-requests/departments`,
+        { headers }
+      )
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setDepartments(data.departments || [])
+      }
+    } catch (err) {
+      console.error('Departments error:', err)
+    }
+  }, [headers])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchDepartments()
+    }, 0)
+
+    return () => clearTimeout(timer)
+  }, [fetchDepartments])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchFaculty()
+    }, 0)
+
+    return () => clearTimeout(timer)
+  }, [fetchFaculty])
+
+  const handleChange = (e) => {
+    const { name, value } = e.target
+
+    setForm((prev) => ({
+      ...prev,
+      [name]: value
+    }))
+  }
+
+  const openAddForm = () => {
+    setEditingId(null)
+    setForm(emptyForm)
+    setShowForm(true)
+    setMessage('')
+    setError('')
+  }
+
+  const openEditForm = (member) => {
+    setEditingId(member.user_id)
+
+    setForm({
+      name: member.name || '',
+      email: member.email || '',
+      department_id: member.department_id || '',
+      password: ''
+    })
+
+    setShowForm(true)
+    setMessage('')
+    setError('')
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+
+    setSaving(true)
+    setError('')
+    setMessage('')
+
+    try {
+      const url = editingId
+        ? `${API}/admin/faculty/${editingId}`
+        : `${API}/admin/faculty`
+
+      const body = {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        department_id: form.department_id || null
+      }
+
+      if (!editingId) {
+        body.password = form.password
+      }
+
+      const response = await fetch(url, {
+        method: editingId ? 'PUT' : 'POST',
+        headers,
+        body: JSON.stringify(body)
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to save account')
+      }
+
+      setMessage(data.message || 'Account saved successfully')
+      setShowForm(false)
+      setForm(emptyForm)
+
+      await fetchFaculty()
+    } catch (err) {
+      setError(err.message || 'Unable to save faculty member')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const toggleStatus = async (member) => {
+    const nextStatus = Number(member.is_active) === 1 ? 0 : 1
+
+    const confirmed = window.confirm(
+      `${nextStatus ? 'Activate' : 'Deactivate'} ${member.name}'s account?`
+    )
+
+    if (!confirmed) return
+
+    setError('')
+    setMessage('')
+
+    try {
+      const response = await fetch(
+        `${API}/admin/faculty/${member.user_id}/status`,
+        {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ is_active: nextStatus })
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to update account status')
+      }
+
+      setMessage(data.message || 'Account status updated')
+      await fetchFaculty()
+    } catch (err) {
+      setError(err.message || 'Unable to update account status')
+    }
+  }
+
+  return (
+    <div className="admin-page">
+      <nav className="admin-page-navbar">
+        <button
+          className="admin-back-btn"
+          onClick={() => navigate('/dashboard')}
+        >
+          â† Dashboard
+        </button>
+
+        <h2>Faculty & Staff Management</h2>
+
+        <button
+          className="admin-primary-btn"
+          onClick={openAddForm}
+        >
+          + Add Faculty / Staff
+        </button>
+      </nav>
+
+      <main className="admin-page-content">
+        <div className="admin-page-heading">
+          <div>
+            <p className="dashboard-eyebrow">ADMINISTRATION</p>
+            <h1>Faculty & Staff</h1>
+            <p>
+              View and manage faculty and staff accounts in your institution.
+            </p>
+          </div>
+        </div>
+
+        {message && <p className="admin-success">{message}</p>}
+        {error && <p className="admin-error">{error}</p>}
+
+        {showForm && (
+          <form className="admin-form-card" onSubmit={handleSubmit}>
+            <h2>
+              {editingId ? 'Edit Faculty / Staff' : 'Add Faculty / Staff'}
+            </h2>
+
+            <div className="admin-form-grid">
+              <label>
+                Full Name *
+                <input
+                  name="name"
+                  value={form.name}
+                  onChange={handleChange}
+                  required
+                />
+              </label>
+
+              <label>
+                Email *
+                <input
+                  type="email"
+                  name="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  required
+                />
+              </label>
+
+              <label>
+                Department
+                <select
+                  name="department_id"
+                  value={form.department_id}
+                  onChange={handleChange}
+                >
+                  <option value="">Select Department</option>
+
+                  {departments.map((department) => (
+                    <option
+                      key={department.department_id}
+                      value={department.department_id}
+                    >
+                      {department.department_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {!editingId && (
+                <label>
+                  Initial Password *
+                  <input
+                    type="password"
+                    name="password"
+                    value={form.password}
+                    onChange={handleChange}
+                    minLength={8}
+                    required
+                    autoComplete="new-password"
+                  />
+
+                  <small>
+                    At least 8 characters. Share securely with the staff member.
+                  </small>
+                </label>
+              )}
+            </div>
+
+            <div className="admin-form-actions">
+              <button
+                type="submit"
+                disabled={saving}
+                className="admin-primary-btn"
+              >
+                {saving
+                  ? 'Saving...'
+                  : editingId
+                    ? 'Save Changes'
+                    : 'Create Account'}
+              </button>
+
+              <button
+                type="button"
+                className="admin-secondary-btn"
+                onClick={() => setShowForm(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="admin-toolbar">
+          <input
+            placeholder="Search name, email or department..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+
+          <span>{faculty.length} member(s)</span>
+        </div>
+
+        <div className="admin-table-wrapper">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Faculty / Staff</th>
+                <th>Department</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan="4">Loading faculty and staff...</td>
+                </tr>
+              ) : faculty.length === 0 ? (
+                <tr>
+                  <td colSpan="4">No faculty or staff found.</td>
+                </tr>
+              ) : (
+                faculty.map((member) => (
+                  <tr key={member.user_id}>
+                    <td>
+                      <strong>{member.name}</strong>
+                      <small className="admin-table-subtext">
+                        {member.email}
+                      </small>
+                    </td>
+
+                    <td>
+                      {member.department_name || 'Not assigned'}
+                    </td>
+
+                    <td>
+                      <span
+                        className={
+                          Number(member.is_active) === 1
+                            ? 'admin-status active'
+                            : 'admin-status inactive'
+                        }
+                      >
+                        {Number(member.is_active) === 1
+                          ? 'Active'
+                          : 'Inactive'}
+                      </span>
+                    </td>
+
+                    <td className="admin-actions-cell">
+                      <button
+                        className="admin-small-btn"
+                        onClick={() => openEditForm(member)}
+                      >
+                        Edit
+                      </button>
+
+                      <button
+                        className="admin-small-btn"
+                        onClick={() => toggleStatus(member)}
+                      >
+                        {Number(member.is_active) === 1
+                          ? 'Deactivate'
+                          : 'Activate'}
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+export default FacultyManagement
+
+
+
+========== client\src\pages\StudentManagement.jsx ==========
+
+
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import '../App.css'
+import '../AdminPanel.css'
+
+const API = 'http://localhost:5000/api'
+
+function StudentManagement() {
+  const navigate = useNavigate()
+  const token =
+    localStorage.getItem('token') ||
+    sessionStorage.getItem('token')
+
+  const [students, setStudents] = useState([])
+  const [departments, setDepartments] = useState([])
+  const [search, setSearch] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [editingId, setEditingId] = useState(null)
+  const [showForm, setShowForm] = useState(false)
+
+  const emptyForm = {
+    name: '',
+    email: '',
+    student_id: '',
+    department_id: '',
+    password: ''
+  }
+
+  const [form, setForm] = useState(emptyForm)
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  }
+
+  const fetchStudents = async () => {
+    try {
+      setLoading(true)
+      const response = await fetch(
+        `${API}/admin/students?search=${encodeURIComponent(search)}`,
+        { headers }
+      )
+      const data = await response.json()
+
+      if (!response.ok) throw new Error(data.message)
+
+      setStudents(data.students || [])
+      setError('')
+    } catch (err) {
+      setError(err.message || 'Unable to load students')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchDepartments = async () => {
+    try {
+      const response = await fetch(
+        `${API}/service-requests/departments`,
+        { headers }
+      )
+      const data = await response.json()
+      if (response.ok) setDepartments(data.departments || [])
+    } catch (err) {
+      console.error('Departments error:', err)
+    }
+  }
+
+  useEffect(() => {
+    fetchDepartments()
+  }, [])
+
+  useEffect(() => {
+    fetchStudents()
+  }, [search])
+
+  const handleChange = (e) => {
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value
+    })
+  }
+
+  const openAddForm = () => {
+    setEditingId(null)
+    setForm(emptyForm)
+    setShowForm(true)
+    setMessage('')
+    setError('')
+  }
+
+  const openEditForm = (student) => {
+    setEditingId(student.user_id)
+    setForm({
+      name: student.name || '',
+      email: student.email || '',
+      student_id: student.student_id || '',
+      department_id: student.department_id || '',
+      password: ''
+    })
+    setShowForm(true)
+    setMessage('')
+    setError('')
+  }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    setError('')
+    setMessage('')
+
+    try {
+      const url = editingId
+        ? `${API}/admin/students/${editingId}`
+        : `${API}/admin/students`
+
+      const body = {
+        name: form.name,
+        email: form.email,
+        student_id: form.student_id,
+        department_id: form.department_id || null
+      }
+
+      if (!editingId) body.password = form.password
+
+      const response = await fetch(url, {
+        method: editingId ? 'PUT' : 'POST',
+        headers,
+        body: JSON.stringify(body)
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) throw new Error(data.message)
+
+      setMessage(data.message)
+      setShowForm(false)
+      setForm(emptyForm)
+      await fetchStudents()
+    } catch (err) {
+      setError(err.message || 'Unable to save student')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const toggleStatus = async (student) => {
+    const nextStatus = Number(student.is_active) === 1 ? 0 : 1
+
+    const confirmed = window.confirm(
+      `${nextStatus ? 'Activate' : 'Deactivate'} ${student.name}'s account?`
+    )
+
+    if (!confirmed) return
+
+    try {
+      const response = await fetch(
+        `${API}/admin/students/${student.user_id}/status`,
+        {
+          method: 'PATCH',
+          headers,
+          body: JSON.stringify({ is_active: nextStatus })
+        }
+      )
+
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message)
+
+      setMessage(data.message)
+      await fetchStudents()
+    } catch (err) {
+      setError(err.message || 'Unable to update student status')
+    }
+  }
+
+  return (
+    <div className="admin-page">
+      <nav className="admin-page-navbar">
+        <button className="admin-back-btn" onClick={() => navigate('/dashboard')}>
+          â† Dashboard
+        </button>
+        <h2>Student Management</h2>
+        <button className="admin-primary-btn" onClick={openAddForm}>
+          + Add Student
+        </button>
+      </nav>
+
+      <main className="admin-page-content">
+        <div className="admin-page-heading">
+          <div>
+            <p className="dashboard-eyebrow">ADMINISTRATION</p>
+            <h1>Students</h1>
+            <p>View and manage student accounts in your institution.</p>
+          </div>
+        </div>
+
+        {message && <p className="admin-success">{message}</p>}
+        {error && <p className="admin-error">{error}</p>}
+
+        {showForm && (
+          <form className="admin-form-card" onSubmit={handleSubmit}>
+            <h2>{editingId ? 'Edit Student' : 'Add New Student'}</h2>
+
+            <div className="admin-form-grid">
+              <label>
+                Full Name *
+                <input
+                  name="name"
+                  value={form.name}
+                  onChange={handleChange}
+                  required
+                />
+              </label>
+
+              <label>
+                Email *
+                <input
+                  type="email"
+                  name="email"
+                  value={form.email}
+                  onChange={handleChange}
+                  required
+                />
+              </label>
+
+              <label>
+                Student ID
+                <input
+                  name="student_id"
+                  value={form.student_id}
+                  onChange={handleChange}
+                />
+              </label>
+
+              <label>
+                Department
+                <select
+                  name="department_id"
+                  value={form.department_id}
+                  onChange={handleChange}
+                >
+                  <option value="">Select Department</option>
+                  {departments.map((department) => (
+                    <option
+                      key={department.department_id}
+                      value={department.department_id}
+                    >
+                      {department.department_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {!editingId && (
+                <label>
+                  Initial Password *
+                  <input
+                    type="password"
+                    name="password"
+                    value={form.password}
+                    onChange={handleChange}
+                    minLength={8}
+                    required
+                    autoComplete="new-password"
+                  />
+                  <small>At least 8 characters. Share securely with the student.</small>
+                </label>
+              )}
+            </div>
+
+            <div className="admin-form-actions">
+              <button type="submit" disabled={saving} className="admin-primary-btn">
+                {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Create Student'}
+              </button>
+              <button
+                type="button"
+                className="admin-secondary-btn"
+                onClick={() => setShowForm(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="admin-toolbar">
+          <input
+            placeholder="Search name, email or student ID..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <span>{students.length} student(s)</span>
+        </div>
+
+        <div className="admin-table-wrapper">
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Student ID</th>
+                <th>Department</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan="5">Loading students...</td></tr>
+              ) : students.length === 0 ? (
+                <tr><td colSpan="5">No students found.</td></tr>
+              ) : students.map((student) => (
+                <tr key={student.user_id}>
+                  <td>
+                    <strong>{student.name}</strong>
+                    <small className="admin-table-subtext">{student.email}</small>
+                  </td>
+                  <td>{student.student_id || 'â€”'}</td>
+                  <td>{student.department_name || 'Not assigned'}</td>
+                  <td>
+                    <span className={
+                      Number(student.is_active) === 1
+                        ? 'admin-status active'
+                        : 'admin-status inactive'
+                    }>
+                      {Number(student.is_active) === 1 ? 'Active' : 'Inactive'}
+                    </span>
+                  </td>
+                  <td className="admin-actions-cell">
+                    <button
+                      className="admin-small-btn"
+                      onClick={() => openEditForm(student)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      className="admin-small-btn"
+                      onClick={() => toggleStatus(student)}
+                    >
+                      {Number(student.is_active) === 1 ? 'Deactivate' : 'Activate'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+export default StudentManagement
+
+
+
+========== server\server.js ==========
+
+const express = require('express')
+const cors = require('cors')
+require('dotenv').config()
+
+const authMiddleware = require('./middleware/authMiddleware')
+const db = require('./config/db')
+const path = require('path')
+
+const authRoutes = require('./routes/authRoutes')
+const serviceRequestRoutes = require('./routes/serviceRequestRoutes')
+const bookingRoutes = require('./routes/bookingRoutes')
+const resourceAdminRoutes = require('./routes/resourceAdminRoutes')
+const profileRoutes = require('./routes/profileRoutes')
+const maintenanceRoutes = require('./routes/maintenanceRoutes')
+const notificationRoutes = require('./routes/notificationRoutes')
+
+// New admin routes
+const adminDashboardRoutes = require('./routes/adminDashboardRoutes')
+const adminStudentRoutes = require('./routes/adminStudentRoutes')
+const adminServiceRequestRoutes = require('./routes/adminServiceRequestRoutes')
+const adminMaintenanceRoutes = require('./routes/adminMaintenanceRoutes')
+const adminFacultyRoutes = require('./routes/adminFacultyRoutes')
+
+const app = express()
+
+app.use(cors())
+app.use(express.json())
+
+app.use(
+  '/uploads',
+  express.static(path.join(__dirname, 'uploads'))
+)
+
+app.use('/api/auth', authRoutes)
+app.use('/api/service-requests', serviceRequestRoutes)
+app.use('/api/bookings', bookingRoutes)
+app.use('/api/admin/resources', resourceAdminRoutes)
+app.use('/api/profile', profileRoutes)
+app.use('/api/maintenance', maintenanceRoutes)
+app.use('/api/notifications', notificationRoutes)
+
+// Admin panel APIs
+app.use('/api/admin/dashboard', adminDashboardRoutes)
+app.use('/api/admin/students', adminStudentRoutes)
+app.use('/api/admin/service-requests', adminServiceRequestRoutes)
+app.use('/api/admin/maintenance', adminMaintenanceRoutes)
+app.use('/api/admin/faculty', adminFacultyRoutes)
+
+app.get('/', (req, res) => {
+  res.json({
+    message: 'UniCamFlow backend is running'
+  })
+})
+
+app.get('/test-db', async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT 1 AS connected')
+
+    res.json({
+      message: 'Database connected successfully',
+      result: rows
+    })
+  } catch (error) {
+    console.error(error)
+
+    res.status(500).json({
+      message: 'Database connection failed',
+      error: error.message
+    })
+  }
+})
+
+app.get('/api/auth/me', authMiddleware, async (req, res) => {
+  try {
+    const [users] = await db.query(
+      `SELECT
+        user_id,
+        institution_id,
+        student_id,
+        name,
+        email,
+        role,
+        department_id
+       FROM users
+       WHERE user_id = ?`,
+      [req.user.user_id]
+    )
+
+    if (users.length === 0) {
+      return res.status(404).json({
+        message: 'User not found'
+      })
+    }
+
+    res.json({
+      message: 'Authenticated user',
+      user: {
+        ...users[0],
+        institution_name: req.user.institution_name
+      }
+    })
+  } catch (error) {
+    console.error(error)
+
+    res.status(500).json({
+      message: 'Failed to fetch user'
+    })
+  }
+})
+
+const PORT = process.env.PORT || 5000
+
+app.listen(PORT, () => {
+  console.log(`UniCamFlow server running on port ${PORT}`)
+})
+
+
+========== server\controllers\serviceRequestController.js ==========
+
+const db = require('../config/db')
+const createNotification = require('../utils/notificationHelper')
+
+const createServiceRequest = async (req, res) => {
+  try {
+    const {
+      department_id,
+      category_id,
+      subject,
+      description,
+      priority
+    } = req.body
+
+    const student_id = req.user.user_id
+    const institution_id = req.user.institution_id
+
+    if (
+      !department_id ||
+      !category_id ||
+      !subject ||
+      !description
+    ) {
+      return res.status(400).json({
+        message: 'All required fields must be provided'
+      })
+    }
+
+    // Verify department belongs to the same institution
+    const [departments] = await db.query(
+      `SELECT department_id
+       FROM departments
+       WHERE department_id = ?
+       AND institution_id = ?`,
+      [department_id, institution_id]
+    )
+
+    if (departments.length === 0) {
+      return res.status(400).json({
+        message: 'Invalid department'
+      })
+    }
+
+    // Verify category belongs to selected department
+    const [categories] = await db.query(
+      `SELECT category_id
+       FROM service_categories
+       WHERE category_id = ?
+       AND department_id = ?
+       AND active = TRUE`,
+      [category_id, department_id]
+    )
+
+    if (categories.length === 0) {
+      return res.status(400).json({
+        message: 'Invalid service category'
+      })
+    }
+
+    const [result] = await db.query(
+      `INSERT INTO service_requests
+       (
+         student_id,
+         department_id,
+         category_id,
+         subject,
+         description,
+         priority
+       )
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        student_id,
+        department_id,
+        category_id,
+        subject,
+        description,
+        priority || 'medium'
+      ]
+    )
+
+        // Create notification for the student
+    try {
+      await createNotification({
+        user_id: student_id,
+        title: 'Service Request Submitted',
+        message: `Your service request "${subject}" has been submitted successfully.`,
+        notification_type: 'service_request',
+        reference_id: result.insertId
+      })
+    } catch (notificationError) {
+      console.error('Service request notification error:', notificationError)
+    }
+
+    res.status(201).json({
+      message: 'Service request created successfully',
+      request_id: result.insertId
+    })
+
+  } catch (error) {
+    console.error(error)
+
+    res.status(500).json({
+      message: 'Failed to create service request'
+    })
+  }
+}
+
+
+const getMyServiceRequests = async (req, res) => {
+  try {
+    const student_id = req.user.user_id
+
+    const [requests] = await db.query(
+      `SELECT
+        sr.request_id,
+        sr.subject,
+        sr.description,
+        sr.status,
+        sr.priority,
+        sr.created_at,
+        sr.updated_at,
+        sr.resolved_at,
+        d.department_name,
+        sc.category_name
+       FROM service_requests sr
+       JOIN departments d
+         ON sr.department_id = d.department_id
+       JOIN service_categories sc
+         ON sr.category_id = sc.category_id
+       WHERE sr.student_id = ?
+       ORDER BY sr.created_at DESC`,
+      [student_id]
+    )
+
+    res.json({
+      requests
+    })
+
+  } catch (error) {
+    console.error(error)
+
+    res.status(500).json({
+      message: 'Failed to fetch service requests'
+    })
+  }
+}
+
+
+const getDepartments = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+
+ const [departments] = await db.query(
+  `SELECT department_id, department_name, description
+   FROM departments
+   WHERE institution_id = ?
+   ORDER BY
+     CASE
+       WHEN department_name = 'Other / Not Listed' THEN 1
+       ELSE 0
+     END,
+     department_name ASC`,
+  [institution_id]
+ )
+
+    res.json({
+      departments
+    })
+
+  } catch (error) {
+    console.error(error)
+
+    res.status(500).json({
+      message: 'Failed to fetch departments'
+    })
+  }
+}
+
+const getCategories = async (req, res) => {
+  try {
+    const { department_id } = req.query
+    const institution_id = req.user.institution_id
+
+    if (!department_id) {
+      return res.status(400).json({
+        message: 'Department is required'
+      })
+    }
+
+    const [categories] = await db.query(
+      `SELECT
+        sc.category_id,
+        sc.category_name,
+        sc.description
+       FROM service_categories sc
+       JOIN departments d
+         ON sc.department_id = d.department_id
+       WHERE sc.department_id = ?
+       AND d.institution_id = ?
+       AND sc.active = TRUE
+       ORDER BY sc.category_name ASC`,
+      [department_id, institution_id]
+    )
+
+    res.json({
+      categories
+    })
+
+  } catch (error) {
+    console.error(error)
+
+    res.status(500).json({
+      message: 'Failed to fetch service categories'
+    })
+  }
+}
+
+module.exports = {
+  createServiceRequest,
+  getMyServiceRequests,
+  getDepartments,
+  getCategories
+}
+
+
+========== server\controllers\maintenanceController.js ==========
+
+const db = require('../config/db')
+const createNotification = require('../utils/notificationHelper')
+
+// Create a maintenance ticket
+const createMaintenanceTicket = async (req, res) => {
+  try {
+    const {
+      resource_id,
+      location_description,
+      issue_category,
+      description,
+      priority
+    } = req.body
+
+    const reported_by = req.user.user_id
+    const institution_id = req.user.institution_id
+
+    if (!issue_category || !description) {
+      return res.status(400).json({
+        message: 'Issue category and description are required'
+      })
+    }
+
+    const allowedPriorities = [
+      'low',
+      'medium',
+      'high',
+      'urgent'
+    ]
+
+    const selectedPriority = priority || 'medium'
+
+    if (!allowedPriorities.includes(selectedPriority)) {
+      return res.status(400).json({
+        message: 'Invalid priority'
+      })
+    }
+
+    // Resource is optional
+    if (resource_id) {
+      const [resources] = await db.query(
+        `SELECT resource_id
+         FROM resources
+         WHERE resource_id = ?
+         AND institution_id = ?`,
+        [resource_id, institution_id]
+      )
+
+      if (resources.length === 0) {
+        return res.status(400).json({
+          message: 'Invalid campus resource'
+        })
+      }
+    }
+
+    const cleanLocation =
+      location_description?.trim() || null
+
+    const [result] = await db.query(
+      `INSERT INTO maintenance_tickets
+       (
+         institution_id,
+         resource_id,
+         location_description,
+         reported_by,
+         issue_category,
+         description,
+         priority
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        institution_id,
+        resource_id || null,
+        cleanLocation,
+        reported_by,
+        issue_category.trim(),
+        description.trim(),
+        selectedPriority
+      ]
+    )
+
+        try {
+      await createNotification({
+        user_id: reported_by,
+        title: 'Maintenance Ticket Submitted',
+        message: `Your maintenance ticket for "${issue_category}" has been submitted successfully.`,
+        notification_type: 'maintenance',
+        reference_id: result.insertId
+      })
+    } catch (notificationError) {
+      console.error('Maintenance notification error:', notificationError)
+    }
+
+    res.status(201).json({
+      message: 'Maintenance ticket created successfully',
+      ticket_id: result.insertId
+    })
+
+  } catch (error) {
+    console.error(
+      'Create maintenance ticket error:',
+      error
+    )
+
+    res.status(500).json({
+      message: 'Failed to create maintenance ticket'
+    })
+  }
+}
+
+
+// Get campus resources for issue reporting
+const getMaintenanceResources = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+
+    const [resources] = await db.query(
+      `SELECT
+        r.resource_id,
+        r.resource_name,
+        r.resource_type,
+        r.block_id,
+        r.floor_number,
+        r.room_number,
+        r.location
+       FROM resources r
+       WHERE r.institution_id = ?
+       ORDER BY r.resource_name ASC`,
+      [institution_id]
+    )
+
+    res.json({
+      resources
+    })
+
+  } catch (error) {
+    console.error(
+      'Get maintenance resources error:',
+      error
+    )
+
+    res.status(500).json({
+      message: 'Failed to fetch campus resources'
+    })
+  }
+}
+
+
+// Get logged-in user's maintenance tickets
+const getMyMaintenanceTickets = async (req, res) => {
+  try {
+    const reported_by = req.user.user_id
+
+    const [tickets] = await db.query(
+      `SELECT
+        mt.ticket_id,
+        mt.issue_category,
+        mt.description,
+        mt.priority,
+        mt.status,
+        mt.created_at,
+        mt.updated_at,
+        mt.resolved_at,
+        mt.location_description,
+
+        r.resource_name AS resource_name,
+        r.resource_type,
+        r.room_number,
+        r.location
+
+       FROM maintenance_tickets mt
+
+       LEFT JOIN resources r
+         ON mt.resource_id = r.resource_id
+
+       WHERE mt.reported_by = ?
+
+       ORDER BY mt.created_at DESC`,
+      [reported_by]
+    )
+
+    res.json({
+      tickets
+    })
+
+  } catch (error) {
+    console.error(
+      'Get maintenance tickets error:',
+      error
+    )
+
+    res.status(500).json({
+      message: 'Failed to fetch maintenance tickets'
+    })
+  }
+}
+
+
+// Get one maintenance ticket
+const getMaintenanceTicketById = async (req, res) => {
+  try {
+    const ticket_id = req.params.ticketId
+    const reported_by = req.user.user_id
+
+    const [tickets] = await db.query(
+      `SELECT
+        mt.ticket_id,
+        mt.issue_category,
+        mt.description,
+        mt.priority,
+        mt.status,
+        mt.resolution_notes,
+        mt.created_at,
+        mt.updated_at,
+        mt.resolved_at,
+        mt.location_description,
+
+        r.resource_name AS resource_name,
+        r.resource_type,
+        r.room_number,
+        r.location
+
+       FROM maintenance_tickets mt
+
+       LEFT JOIN resources r
+         ON mt.resource_id = r.resource_id
+
+       WHERE mt.ticket_id = ?
+       AND mt.reported_by = ?`,
+      [ticket_id, reported_by]
+    )
+
+    if (tickets.length === 0) {
+      return res.status(404).json({
+        message: 'Maintenance ticket not found'
+      })
+    }
+
+    res.json({
+      ticket: tickets[0]
+    })
+
+  } catch (error) {
+    console.error(
+      'Get maintenance ticket error:',
+      error
+    )
+
+    res.status(500).json({
+      message: 'Failed to fetch maintenance ticket'
+    })
+  }
+}
+
+
+module.exports = {
+  createMaintenanceTicket,
+  getMaintenanceResources,
+  getMyMaintenanceTickets,
+  getMaintenanceTicketById
+}
+
+
+========== server\controllers\adminServiceRequestController.js ==========
+
+const db = require('../config/db')
+const createNotification = require('../utils/notificationHelper')
+
+const allowedStatuses = [
+  'submitted',
+  'assigned',
+  'in_progress',
+  'resolved',
+  'rejected'
+]
+
+const allowedPriorities = [
+  'low',
+  'medium',
+  'high',
+  'urgent'
+]
+
+const getAdminServiceRequests = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+    const status = req.query.status
+
+    let query = `
+      SELECT
+        sr.request_id,
+        sr.student_id,
+        sr.subject,
+        sr.description,
+        sr.status,
+        sr.priority,
+        sr.created_at,
+        sr.updated_at,
+        sr.resolved_at,
+        u.name AS student_name,
+        u.email AS student_email,
+        u.student_id AS enrollment_id,
+        d.department_name,
+        sc.category_name
+      FROM service_requests sr
+      JOIN departments d
+        ON sr.department_id = d.department_id
+      JOIN users u
+        ON sr.student_id = u.user_id
+      JOIN service_categories sc
+        ON sr.category_id = sc.category_id
+      WHERE d.institution_id = ?
+    `
+
+    const params = [institution_id]
+
+    if (status && allowedStatuses.includes(status)) {
+      query += ' AND sr.status = ?'
+      params.push(status)
+    }
+
+    query += ' ORDER BY sr.created_at DESC'
+
+    const [requests] = await db.query(query, params)
+
+    res.json({ requests })
+  } catch (error) {
+    console.error('Admin service requests error:', error)
+
+    res.status(500).json({
+      message: 'Failed to fetch service requests'
+    })
+  }
+}
+
+const getAdminServiceRequestById = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+    const request_id = Number(req.params.request_id)
+
+    const [requests] = await db.query(
+      `SELECT
+        sr.*,
+        u.name AS student_name,
+        u.email AS student_email,
+        u.student_id AS enrollment_id,
+        d.department_name,
+        sc.category_name
+       FROM service_requests sr
+       JOIN departments d
+         ON sr.department_id = d.department_id
+       JOIN users u
+         ON sr.student_id = u.user_id
+       JOIN service_categories sc
+         ON sr.category_id = sc.category_id
+       WHERE sr.request_id = ?
+       AND d.institution_id = ?`,
+      [request_id, institution_id]
+    )
+
+    if (requests.length === 0) {
+      return res.status(404).json({
+        message: 'Service request not found'
+      })
+    }
+
+    const [updates] = await db.query(
+      `SELECT
+        ru.update_id,
+        ru.status,
+        ru.remarks,
+        ru.created_at,
+        u.name AS updated_by
+       FROM request_updates ru
+       JOIN users u
+         ON ru.staff_id = u.user_id
+       WHERE ru.request_id = ?
+       ORDER BY ru.created_at DESC`,
+      [request_id]
+    )
+
+    res.json({
+      request: requests[0],
+      updates
+    })
+  } catch (error) {
+    console.error('Get service request details error:', error)
+
+    res.status(500).json({
+      message: 'Failed to fetch service request details'
+    })
+  }
+}
+
+const updateAdminServiceRequest = async (req, res) => {
+  const connection = await db.getConnection()
+
+  try {
+    const institution_id = req.user.institution_id
+    const admin_id = req.user.user_id
+    const request_id = Number(req.params.request_id)
+
+    const { status, priority, remarks } = req.body
+
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        message: 'Invalid request status'
+      })
+    }
+
+    if (priority && !allowedPriorities.includes(priority)) {
+      return res.status(400).json({
+        message: 'Invalid priority'
+      })
+    }
+
+    if (!status && !priority && !String(remarks || '').trim()) {
+      return res.status(400).json({
+        message: 'Provide a status, priority or remark to update'
+      })
+    }
+
+    await connection.beginTransaction()
+
+    const [requests] = await connection.query(
+      `SELECT
+        sr.request_id,
+        sr.student_id,
+        sr.status,
+        sr.priority
+       FROM service_requests sr
+       JOIN departments d
+         ON sr.department_id = d.department_id
+       WHERE sr.request_id = ?
+       AND d.institution_id = ?
+       FOR UPDATE`,
+      [request_id, institution_id]
+    )
+
+    if (requests.length === 0) {
+      await connection.rollback()
+
+      return res.status(404).json({
+        message: 'Service request not found'
+      })
+    }
+
+    const current = requests[0]
+    const nextStatus = status || current.status
+    const nextPriority = priority || current.priority
+    const cleanRemarks = String(remarks || '').trim() || null
+
+    await connection.query(
+      `UPDATE service_requests
+       SET status = ?,
+           priority = ?,
+           resolved_at = CASE
+             WHEN ? = 'resolved' THEN COALESCE(resolved_at, NOW())
+             ELSE NULL
+           END
+       WHERE request_id = ?`,
+      [nextStatus, nextPriority, nextStatus, request_id]
+    )
+
+    if (status && status !== current.status) {
+      await connection.query(
+        `INSERT INTO request_updates
+         (request_id, staff_id, status, remarks)
+         VALUES (?, ?, ?, ?)`,
+        [request_id, admin_id, nextStatus, cleanRemarks]
+      )
+    } else if (cleanRemarks) {
+      await connection.query(
+        `INSERT INTO request_updates
+         (request_id, staff_id, status, remarks)
+         VALUES (?, ?, ?, ?)`,
+        [request_id, admin_id, nextStatus, cleanRemarks]
+      )
+    }
+
+    await connection.commit()
+
+    if (status && status !== current.status) {
+      try {
+        await createNotification({
+          user_id: current.student_id,
+          title: 'Service Request Updated',
+          message: `Your service request #${request_id} status is now ${nextStatus.replace('_', ' ')}.`,
+          notification_type: 'service_request',
+          reference_id: request_id
+        })
+      } catch (notificationError) {
+        console.error('Service request update notification error:', notificationError)
+      }
+    }
+
+    res.json({
+      message: 'Service request updated successfully'
+    })
+  } catch (error) {
+    await connection.rollback()
+    console.error('Update admin service request error:', error)
+
+    res.status(500).json({
+      message: 'Failed to update service request'
+    })
+  } finally {
+    connection.release()
+  }
+}
+
+module.exports = {
+  getAdminServiceRequests,
+  getAdminServiceRequestById,
+  updateAdminServiceRequest
+}
+
+
+========== server\controllers\adminMaintenanceController.js ==========
+
+const db = require('../config/db')
+const createNotification = require('../utils/notificationHelper')
+
+const allowedStatuses = [
+  'reported',
+  'assigned',
+  'in_progress',
+  'resolved',
+  'rejected'
+]
+
+const allowedPriorities = [
+  'low',
+  'medium',
+  'high',
+  'urgent'
+]
+
+const getAdminMaintenanceTickets = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+    const status = req.query.status
+
+    let query = `
+      SELECT
+        mt.ticket_id,
+        mt.issue_category,
+        mt.description,
+        mt.priority,
+        mt.status,
+        mt.resolution_notes,
+        mt.location_description,
+        mt.created_at,
+        mt.updated_at,
+        mt.resolved_at,
+        mt.reported_by,
+        mt.resource_id,
+        mt.assigned_to,
+        reporter.name AS student_name,
+        reporter.email AS student_email,
+        r.resource_name,
+        r.resource_type,
+        assigned.name AS assigned_name
+      FROM maintenance_tickets mt
+      JOIN users reporter
+        ON mt.reported_by = reporter.user_id
+      LEFT JOIN resources r
+        ON mt.resource_id = r.resource_id
+      LEFT JOIN users assigned
+        ON mt.assigned_to = assigned.user_id
+      WHERE mt.institution_id = ?
+    `
+
+    const params = [institution_id]
+
+    if (status && allowedStatuses.includes(status)) {
+      query += ' AND mt.status = ?'
+      params.push(status)
+    }
+
+    query += ' ORDER BY mt.created_at DESC'
+
+    const [tickets] = await db.query(query, params)
+
+    res.json({ tickets })
+  } catch (error) {
+    console.error('Admin maintenance list error:', error)
+
+    res.status(500).json({
+      message: 'Failed to fetch maintenance tickets'
+    })
+  }
+}
+
+const getMaintenanceStaff = async (req, res) => {
+  try {
+    const [staff] = await db.query(
+      `SELECT user_id, name, email, role
+       FROM users
+       WHERE institution_id = ?
+       AND role IN ('staff', 'admin')
+       AND is_active = 1
+       ORDER BY name`,
+      [req.user.institution_id]
+    )
+
+    res.json({ staff })
+  } catch (error) {
+    console.error('Get maintenance staff error:', error)
+
+    res.status(500).json({
+      message: 'Failed to fetch available staff'
+    })
+  }
+}
+
+const updateAdminMaintenanceTicket = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+    const ticket_id = Number(req.params.ticket_id)
+
+    const {
+      status,
+      priority,
+      assigned_to,
+      resolution_notes
+    } = req.body
+
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        message: 'Invalid maintenance status'
+      })
+    }
+
+    if (priority && !allowedPriorities.includes(priority)) {
+      return res.status(400).json({
+        message: 'Invalid priority'
+      })
+    }
+
+    const [tickets] = await db.query(
+     `SELECT ticket_id, reported_by, status, assigned_to
+      FROM maintenance_tickets
+      WHERE ticket_id = ?
+      AND institution_id = ?`,
+     [ticket_id, institution_id]
+    )
+
+    if (tickets.length === 0) {
+      return res.status(404).json({
+        message: 'Maintenance ticket not found'
+      })
+    }
+
+    const current = tickets[0]
+
+    let nextAssignedTo = current.assigned_to ?? null
+
+    if (Object.prototype.hasOwnProperty.call(req.body, 'assigned_to')) {
+      nextAssignedTo = assigned_to ? Number(assigned_to) : null
+
+      if (nextAssignedTo !== null) {
+        const [staff] = await db.query(
+          `SELECT user_id
+           FROM users
+           WHERE user_id = ?
+           AND institution_id = ?
+           AND role IN ('staff', 'admin')
+           AND is_active = 1`,
+          [nextAssignedTo, institution_id]
+        )
+
+        if (staff.length === 0) {
+          return res.status(400).json({
+            message: 'Selected staff member is invalid or inactive'
+          })
+        }
+      }
+    }
+
+    const nextStatus = status || current.status
+
+    await db.query(
+      `UPDATE maintenance_tickets
+       SET status = ?,
+           priority = COALESCE(?, priority),
+           assigned_to = ?,
+           resolution_notes = COALESCE(?, resolution_notes),
+           resolved_at = CASE
+             WHEN ? = 'resolved' THEN COALESCE(resolved_at, NOW())
+             ELSE NULL
+           END
+       WHERE ticket_id = ?
+       AND institution_id = ?`,
+      [
+        nextStatus,
+        priority || null,
+        nextAssignedTo,
+        resolution_notes === undefined
+          ? null
+          : String(resolution_notes).trim(),
+        nextStatus,
+        ticket_id,
+        institution_id
+      ]
+    )
+
+    if (nextStatus !== current.status) {
+      try {
+        await createNotification({
+          user_id: current.reported_by,
+          title: 'Maintenance Ticket Updated',
+          message: `Your maintenance ticket #${ticket_id} status is now ${nextStatus.replace('_', ' ')}.`,
+          notification_type: 'maintenance',
+          reference_id: ticket_id
+        })
+      } catch (notificationError) {
+        console.error('Maintenance update notification error:', notificationError)
+      }
+    }
+
+    res.json({
+      message: 'Maintenance ticket updated successfully'
+    })
+  } catch (error) {
+    console.error('Update maintenance ticket error:', error)
+
+    res.status(500).json({
+      message: 'Failed to update maintenance ticket'
+    })
+  }
+}
+
+module.exports = {
+  getAdminMaintenanceTickets,
+  getMaintenanceStaff,
+  updateAdminMaintenanceTicket
+}
+
+
+========== server\controllers\adminFacultyController.js ==========
+
+
+const db = require('../config/db')
+const bcrypt = require('bcryptjs')
+
+const getFaculty = async (req, res) => {
+  try {
+    const search = String(req.query.search || '').trim()
+
+    const [faculty] = await db.query(
+      `SELECT
+        u.user_id,
+        u.name,
+        u.email,
+        u.department_id,
+        u.is_active,
+        u.created_at,
+        d.department_name
+       FROM users u
+       LEFT JOIN departments d
+         ON u.department_id = d.department_id
+       WHERE u.institution_id = ?
+         AND u.role = 'staff'
+         AND (
+           u.name LIKE ?
+           OR u.email LIKE ?
+           OR COALESCE(d.department_name, '') LIKE ?
+         )
+       ORDER BY u.created_at DESC`,
+      [
+        req.user.institution_id,
+        `%${search}%`,
+        `%${search}%`,
+        `%${search}%`
+      ]
+    )
+
+    res.json({ faculty })
+  } catch (error) {
+    console.error('Get faculty error:', error)
+    res.status(500).json({ message: 'Failed to fetch faculty' })
+  }
+}
+
+const createFaculty = async (req, res) => {
+  try {
+    const { name, email, password, department_id } = req.body
+
+    if (!name?.trim() || !email?.trim() || !password) {
+      return res.status(400).json({
+        message: 'Name, email and password are required'
+      })
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        message: 'Password must contain at least 8 characters'
+      })
+    }
+
+    const institution_id = req.user.institution_id
+    const cleanEmail = email.trim().toLowerCase()
+
+    if (department_id) {
+      const [departments] = await db.query(
+        `SELECT department_id FROM departments
+         WHERE department_id = ? AND institution_id = ?`,
+        [department_id, institution_id]
+      )
+
+      if (!departments.length) {
+        return res.status(400).json({ message: 'Invalid department' })
+      }
+    }
+
+    const [existing] = await db.query(
+      'SELECT user_id FROM users WHERE email = ?',
+      [cleanEmail]
+    )
+
+    if (existing.length) {
+      return res.status(409).json({
+        message: 'An account with this email already exists'
+      })
+    }
+
+    const password_hash = await bcrypt.hash(password, 12)
+
+    const [result] = await db.query(
+      `INSERT INTO users
+       (institution_id, name, email, password_hash, role, department_id, is_active)
+       VALUES (?, ?, ?, ?, 'staff', ?, 1)`,
+      [
+        institution_id,
+        name.trim(),
+        cleanEmail,
+        password_hash,
+        department_id || null
+      ]
+    )
+
+    res.status(201).json({
+      message: 'Faculty account created successfully',
+      user_id: result.insertId
+    })
+  } catch (error) {
+    console.error('Create faculty error:', error)
+    res.status(500).json({ message: 'Failed to create faculty account' })
+  }
+}
+
+const updateFaculty = async (req, res) => {
+  try {
+    const user_id = Number(req.params.user_id)
+    const institution_id = req.user.institution_id
+    const { name, email, department_id } = req.body
+
+    if (!name?.trim() || !email?.trim()) {
+      return res.status(400).json({
+        message: 'Name and email are required'
+      })
+    }
+
+    const [faculty] = await db.query(
+      `SELECT user_id FROM users
+       WHERE user_id = ? AND institution_id = ? AND role = 'staff'`,
+      [user_id, institution_id]
+    )
+
+    if (!faculty.length) {
+      return res.status(404).json({ message: 'Faculty member not found' })
+    }
+
+    if (department_id) {
+      const [departments] = await db.query(
+        `SELECT department_id FROM departments
+         WHERE department_id = ? AND institution_id = ?`,
+        [department_id, institution_id]
+      )
+
+      if (!departments.length) {
+        return res.status(400).json({ message: 'Invalid department' })
+      }
+    }
+
+    const cleanEmail = email.trim().toLowerCase()
+
+    const [duplicates] = await db.query(
+      `SELECT user_id FROM users
+       WHERE email = ? AND user_id != ?`,
+      [cleanEmail, user_id]
+    )
+
+    if (duplicates.length) {
+      return res.status(409).json({
+        message: 'This email is already being used'
+      })
+    }
+
+    await db.query(
+      `UPDATE users
+       SET name = ?, email = ?, department_id = ?
+       WHERE user_id = ? AND institution_id = ? AND role = 'staff'`,
+      [
+        name.trim(),
+        cleanEmail,
+        department_id || null,
+        user_id,
+        institution_id
+      ]
+    )
+
+    res.json({ message: 'Faculty details updated successfully' })
+  } catch (error) {
+    console.error('Update faculty error:', error)
+    res.status(500).json({ message: 'Failed to update faculty details' })
+  }
+}
+
+const updateFacultyStatus = async (req, res) => {
+  try {
+    const user_id = Number(req.params.user_id)
+    const is_active = Number(req.body.is_active)
+
+    if (![0, 1].includes(is_active)) {
+      return res.status(400).json({
+        message: 'is_active must be 0 or 1'
+      })
+    }
+
+    const [result] = await db.query(
+      `UPDATE users
+       SET is_active = ?
+       WHERE user_id = ?
+         AND institution_id = ?
+         AND role = 'staff'`,
+      [is_active, user_id, req.user.institution_id]
+    )
+
+    if (!result.affectedRows) {
+      return res.status(404).json({ message: 'Faculty member not found' })
+    }
+
+    res.json({
+      message: is_active
+        ? 'Faculty account activated'
+        : 'Faculty account deactivated'
+    })
+  } catch (error) {
+    console.error('Faculty status error:', error)
+    res.status(500).json({ message: 'Failed to update faculty status' })
+  }
+}
+
+module.exports = {
+  getFaculty,
+  createFaculty,
+  updateFaculty,
+  updateFacultyStatus
+}
+
+
+
+========== server\controllers\adminStudentController.js ==========
+
+const db = require('../config/db')
+const bcrypt = require('bcryptjs')
+
+const getStudents = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+    const search = String(req.query.search || '').trim()
+
+    const [students] = await db.query(
+      `SELECT
+        u.user_id,
+        u.student_id,
+        u.name,
+        u.email,
+        u.department_id,
+        u.is_active,
+        u.created_at,
+        d.department_name
+       FROM users u
+       LEFT JOIN departments d
+         ON u.department_id = d.department_id
+       WHERE u.institution_id = ?
+       AND u.role = 'student'
+       AND (
+         u.name LIKE ?
+         OR u.email LIKE ?
+         OR COALESCE(u.student_id, '') LIKE ?
+       )
+       ORDER BY u.created_at DESC`,
+      [
+        institution_id,
+        `%${search}%`,
+        `%${search}%`,
+        `%${search}%`
+      ]
+    )
+
+    res.json({ students })
+  } catch (error) {
+    console.error('Get students error:', error)
+
+    res.status(500).json({
+      message: 'Failed to fetch students'
+    })
+  }
+}
+
+const createStudent = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+    const {
+      name,
+      email,
+      password,
+      student_id,
+      department_id
+    } = req.body
+
+    if (!name?.trim() || !email?.trim() || !password) {
+      return res.status(400).json({
+        message: 'Name, email and password are required'
+      })
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        message: 'Password must contain at least 8 characters'
+      })
+    }
+
+    if (department_id) {
+      const [departments] = await db.query(
+        `SELECT department_id
+         FROM departments
+         WHERE department_id = ?
+         AND institution_id = ?`,
+        [department_id, institution_id]
+      )
+
+      if (departments.length === 0) {
+        return res.status(400).json({
+          message: 'Invalid department'
+        })
+      }
+    }
+
+    const cleanEmail = email.trim().toLowerCase()
+
+    const [existing] = await db.query(
+      `SELECT user_id FROM users WHERE email = ?`,
+      [cleanEmail]
+    )
+
+    if (existing.length > 0) {
+      return res.status(409).json({
+        message: 'An account with this email already exists'
+      })
+    }
+
+    const password_hash = await bcrypt.hash(password, 12)
+
+    const [result] = await db.query(
+      `INSERT INTO users
+       (
+         institution_id,
+         student_id,
+         name,
+         email,
+         password_hash,
+         role,
+         department_id,
+         is_active
+       )
+       VALUES (?, ?, ?, ?, ?, 'student', ?, 1)`,
+      [
+        institution_id,
+        student_id?.trim() || null,
+        name.trim(),
+        cleanEmail,
+        password_hash,
+        department_id || null
+      ]
+    )
+
+    res.status(201).json({
+      message: 'Student created successfully',
+      user_id: result.insertId
+    })
+  } catch (error) {
+    console.error('Create student error:', error)
+
+    res.status(500).json({
+      message: 'Failed to create student'
+    })
+  }
+}
+
+const updateStudent = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+    const user_id = Number(req.params.user_id)
+
+    const {
+      name,
+      email,
+      student_id,
+      department_id
+    } = req.body
+
+    if (!name?.trim() || !email?.trim()) {
+      return res.status(400).json({
+        message: 'Name and email are required'
+      })
+    }
+
+    const [students] = await db.query(
+      `SELECT user_id
+       FROM users
+       WHERE user_id = ?
+       AND institution_id = ?
+       AND role = 'student'`,
+      [user_id, institution_id]
+    )
+
+    if (students.length === 0) {
+      return res.status(404).json({
+        message: 'Student not found'
+      })
+    }
+
+    if (department_id) {
+      const [departments] = await db.query(
+        `SELECT department_id
+         FROM departments
+         WHERE department_id = ?
+         AND institution_id = ?`,
+        [department_id, institution_id]
+      )
+
+      if (departments.length === 0) {
+        return res.status(400).json({
+          message: 'Invalid department'
+        })
+      }
+    }
+
+    const cleanEmail = email.trim().toLowerCase()
+
+    const [duplicates] = await db.query(
+      `SELECT user_id
+       FROM users
+       WHERE email = ?
+       AND user_id != ?`,
+      [cleanEmail, user_id]
+    )
+
+    if (duplicates.length > 0) {
+      return res.status(409).json({
+        message: 'This email is already being used'
+      })
+    }
+
+    await db.query(
+      `UPDATE users
+       SET name = ?,
+           email = ?,
+           student_id = ?,
+           department_id = ?
+       WHERE user_id = ?
+       AND institution_id = ?
+       AND role = 'student'`,
+      [
+        name.trim(),
+        cleanEmail,
+        student_id?.trim() || null,
+        department_id || null,
+        user_id,
+        institution_id
+      ]
+    )
+
+    res.json({
+      message: 'Student updated successfully'
+    })
+  } catch (error) {
+    console.error('Update student error:', error)
+
+    res.status(500).json({
+      message: 'Failed to update student'
+    })
+  }
+}
+
+const updateStudentStatus = async (req, res) => {
+  try {
+    const institution_id = req.user.institution_id
+    const user_id = Number(req.params.user_id)
+    const is_active = Number(req.body.is_active)
+
+    if (![0, 1].includes(is_active)) {
+      return res.status(400).json({
+        message: 'is_active must be 0 or 1'
+      })
+    }
+
+    if (user_id === Number(req.user.user_id)) {
+      return res.status(400).json({
+        message: 'You cannot change your own account status here'
+      })
+    }
+
+    const [result] = await db.query(
+      `UPDATE users
+       SET is_active = ?
+       WHERE user_id = ?
+       AND institution_id = ?
+       AND role = 'student'`,
+      [is_active, user_id, institution_id]
+    )
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        message: 'Student not found'
+      })
+    }
+
+    res.json({
+      message: is_active
+        ? 'Student account activated'
+        : 'Student account deactivated'
+    })
+  } catch (error) {
+    console.error('Update student status error:', error)
+
+    res.status(500).json({
+      message: 'Failed to update student status'
+    })
+  }
+}
+
+module.exports = {
+  getStudents,
+  createStudent,
+  updateStudent,
+  updateStudentStatus
+}
+
+
+========== server\routes\serviceRequestRoutes.js ==========
+
+const express = require('express')
+
+const {
+  createServiceRequest,
+  getMyServiceRequests,
+  getDepartments,
+  getCategories
+} = require('../controllers/serviceRequestController')
+
+const authMiddleware = require('../middleware/authMiddleware')
+
+const router = express.Router()
+
+router.post('/', authMiddleware, createServiceRequest)
+
+router.get('/my', authMiddleware, getMyServiceRequests)
+
+router.get('/departments', authMiddleware, getDepartments)
+
+router.get('/categories', authMiddleware, getCategories)
+
+module.exports = router
+
+
+========== server\routes\maintenanceRoutes.js ==========
+
+const express = require('express')
+
+const {
+  createMaintenanceTicket,
+  getMaintenanceResources,
+  getMyMaintenanceTickets,
+  getMaintenanceTicketById
+} = require('../controllers/maintenanceController')
+
+const authMiddleware = require('../middleware/authMiddleware')
+
+const router = express.Router()
+
+
+// Get resources that students can report issues against
+router.get(
+  '/resources',
+  authMiddleware,
+  getMaintenanceResources
+)
+
+
+// Create maintenance ticket
+router.post(
+  '/',
+  authMiddleware,
+  createMaintenanceTicket
+)
+
+
+// Get logged-in user's maintenance tickets
+router.get(
+  '/my',
+  authMiddleware,
+  getMyMaintenanceTickets
+)
+
+
+// Get one of the logged-in user's tickets
+router.get(
+  '/:ticketId',
+  authMiddleware,
+  getMaintenanceTicketById
+)
+
+
+module.exports = router
+
+
+========== server\routes\adminServiceRequestRoutes.js ==========
+
+const express = require('express')
+
+const {
+  getAdminServiceRequests,
+  getAdminServiceRequestById,
+  updateAdminServiceRequest
+} = require('../controllers/adminServiceRequestController')
+
+const authMiddleware = require('../middleware/authMiddleware')
+const adminMiddleware = require('../middleware/adminMiddleware')
+
+const router = express.Router()
+
+router.use(authMiddleware, adminMiddleware)
+
+router.get('/', getAdminServiceRequests)
+router.get('/:request_id', getAdminServiceRequestById)
+router.patch('/:request_id', updateAdminServiceRequest)
+
+module.exports = router
+
+
+========== server\routes\adminMaintenanceRoutes.js ==========
+
+const express = require('express')
+
+const {
+  getAdminMaintenanceTickets,
+  getMaintenanceStaff,
+  updateAdminMaintenanceTicket
+} = require('../controllers/adminMaintenanceController')
+
+const authMiddleware = require('../middleware/authMiddleware')
+const adminMiddleware = require('../middleware/adminMiddleware')
+
+const router = express.Router()
+
+router.use(authMiddleware, adminMiddleware)
+
+router.get('/staff', getMaintenanceStaff)
+router.get('/', getAdminMaintenanceTickets)
+router.patch('/:ticket_id', updateAdminMaintenanceTicket)
+
+module.exports = router
+
+
+========== server\routes\adminFacultyRoutes.js ==========
+
+
+const express = require('express')
+
+const {
+  getFaculty,
+  createFaculty,
+  updateFaculty,
+  updateFacultyStatus
+} = require('../controllers/adminFacultyController')
+
+const authMiddleware = require('../middleware/authMiddleware')
+const adminMiddleware = require('../middleware/adminMiddleware')
+
+const router = express.Router()
+
+router.use(authMiddleware, adminMiddleware)
+
+router.get('/', getFaculty)
+router.post('/', createFaculty)
+router.put('/:user_id', updateFaculty)
+router.patch('/:user_id/status', updateFacultyStatus)
+
+module.exports = router
+
+
+
+========== server\routes\adminStudentRoutes.js ==========
+
+const express = require('express')
+
+const {
+  getStudents,
+  createStudent,
+  updateStudent,
+  updateStudentStatus
+} = require('../controllers/adminStudentController')
+
+const authMiddleware = require('../middleware/authMiddleware')
+const adminMiddleware = require('../middleware/adminMiddleware')
+
+const router = express.Router()
+
+router.use(authMiddleware, adminMiddleware)
+
+router.get('/', getStudents)
+router.post('/', createStudent)
+router.put('/:user_id', updateStudent)
+router.patch('/:user_id/status', updateStudentStatus)
+
+module.exports = router
