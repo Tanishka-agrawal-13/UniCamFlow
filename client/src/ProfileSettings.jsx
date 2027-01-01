@@ -543,20 +543,6 @@ function ProfileSettings() {
               <span>Profile Settings</span>
             </Link>
           </nav>
-
-          {/* Bottom Logout Action (matching Stitch design) */}
-          <div className="sp-sidebar-footer">
-            <button
-              type="button"
-              className="sp-sidebar-logout"
-              onClick={clearAuthAndRedirect}
-            >
-              <span className="material-symbols-outlined" aria-hidden="true">
-                logout
-              </span>
-              <span>Logout</span>
-            </button>
-          </div>
         </div>
       </aside>
 
